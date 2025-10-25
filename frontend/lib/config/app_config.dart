@@ -23,4 +23,8 @@ class AppConfig {
   // Feature Flags
   static const bool enableTwitterLogin = false; // TODO: Enable when implemented
   static const bool enableVerboseLogging = true;
+  
+  // Index Configuration
+  static const int maxTokensPerIndex = 6;
+  static const String jupiterSearchApiUrl = 'https://lite-api.jup.ag/tokens/v2/search';
 }

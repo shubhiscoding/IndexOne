@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../config/theme.dart';
-import '../../models/token_model.dart';
+import '../../config/app_config.dart';
+import '../../models/jupiter_token_model.dart';
+import '../../services/api_service.dart';
 import '../../widgets/common/custom_button.dart';
+import 'dart:async';
 
 class CreateIndexScreen extends StatefulWidget {
   const CreateIndexScreen({Key? key}) : super(key: key);
@@ -14,39 +17,31 @@ class CreateIndexScreen extends StatefulWidget {
 class _CreateIndexScreenState extends State<CreateIndexScreen> {
   int _currentStep = 0;
   final _nameController = TextEditingController();
-  final List<TokenAllocation> _selectedTokens = [];
-  bool _isPublished = false;
+  final _searchController = TextEditingController();
+  final _investmentController = TextEditingController();
+  final List<SelectedToken> _selectedTokens = [];
+  List<JupiterToken> _searchResults = [];
+  bool _isSearching = false;
   bool _isLoading = false;
-
-  final List<Token> _availableTokens = [
-    Token(id: 'btc', symbol: 'BTC', name: 'Bitcoin', iconUrl: '', currentPrice: 45000, priceChange24h: 2.5),
-    Token(id: 'eth', symbol: 'ETH', name: 'Ethereum', iconUrl: '', currentPrice: 3000, priceChange24h: 3.2),
-    Token(id: 'sol', symbol: 'SOL', name: 'Solana', iconUrl: '', currentPrice: 100, priceChange24h: 5.1),
-    Token(id: 'matic', symbol: 'MATIC', name: 'Polygon', iconUrl: '', currentPrice: 0.85, priceChange24h: -1.2),
-    Token(id: 'avax', symbol: 'AVAX', name: 'Avalanche', iconUrl: '', currentPrice: 35, priceChange24h: 4.3),
-    Token(id: 'dot', symbol: 'DOT', name: 'Polkadot', iconUrl: '', currentPrice: 7.5, priceChange24h: 2.1),
-    Token(id: 'uni', symbol: 'UNI', name: 'Uniswap', iconUrl: '', currentPrice: 25, priceChange24h: 3.8),
-    Token(id: 'link', symbol: 'LINK', name: 'Chainlink', iconUrl: '', currentPrice: 15, priceChange24h: 1.9),
-    Token(id: 'aave', symbol: 'AAVE', name: 'Aave', iconUrl: '', currentPrice: 180, priceChange24h: 4.5),
-    Token(id: 'atom', symbol: 'ATOM', name: 'Cosmos', iconUrl: '', currentPrice: 12, priceChange24h: 2.7),
-  ];
+  Timer? _debounce;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Create Index'),
-        actions: [
-          if (_currentStep > 0)
-            TextButton(
-              onPressed: () {
-                setState(() {
-                  _currentStep--;
-                });
-              },
-              child: const Text('Back'),
-            ),
-        ],
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () {
+            if (_currentStep > 0) {
+              setState(() {
+                _currentStep--;
+              });
+            } else {
+              context.go('/home');
+            }
+          },
+        ),
       ),
       body: _buildStepContent(),
       bottomNavigationBar: _buildBottomBar(),
@@ -60,12 +55,46 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
       case 1:
         return _buildTokenSelectionStep();
       case 2:
-        return _buildAllocationStep();
-      case 3:
-        return _buildReviewStep();
+        return _buildConfirmationStep();
       default:
         return const SizedBox.shrink();
     }
+  }
+
+  void _searchTokens(String query) {
+    if (_debounce?.isActive ?? false) _debounce!.cancel();
+    
+    if (query.isEmpty) {
+      setState(() {
+        _searchResults = [];
+        _isSearching = false;
+      });
+      return;
+    }
+
+    _debounce = Timer(const Duration(milliseconds: 500), () async {
+      setState(() {
+        _isSearching = true;
+      });
+
+      try {
+        final results = await ApiService.searchJupiterTokens(query);
+        setState(() {
+          _searchResults = results.map((json) => JupiterToken.fromJson(json)).toList();
+          _isSearching = false;
+        });
+      } catch (e) {
+        setState(() {
+          _searchResults = [];
+          _isSearching = false;
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Error searching tokens: $e')),
+          );
+        }
+      }
+    });
   }
 
   Widget _buildNameStep() {
@@ -92,6 +121,12 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
               prefixIcon: Icon(Icons.label_outline),
             ),
             maxLength: 50,
+            onChanged: (value) {
+              setState(() {
+                // This will trigger a rebuild with the latest input
+                _nameController.text = value;
+              });
+            },
           ),
           const SizedBox(height: AppTheme.spacingL),
           Container(
@@ -139,8 +174,36 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
               ),
               const SizedBox(height: AppTheme.spacingM),
               Text(
-                'Choose 2-10 tokens for your index',
+                'Search and select up to ${AppConfig.maxTokensPerIndex} tokens for your index',
                 style: AppTheme.bodyMedium,
+              ),
+              const SizedBox(height: AppTheme.spacingL),
+              TextField(
+                controller: _searchController,
+                decoration: InputDecoration(
+                  labelText: 'Search tokens',
+                  hintText: 'Enter token name, symbol, or mint address',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _isSearching
+                      ? const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      : _searchController.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear),
+                              onPressed: () {
+                                _searchController.clear();
+                                _searchTokens('');
+                              },
+                            )
+                          : null,
+                ),
+                onChanged: _searchTokens,
               ),
               const SizedBox(height: AppTheme.spacingM),
               if (_selectedTokens.isNotEmpty)
@@ -151,7 +214,7 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
                     borderRadius: BorderRadius.circular(AppTheme.radiusM),
                   ),
                   child: Text(
-                    '${_selectedTokens.length} token${_selectedTokens.length != 1 ? 's' : ''} selected',
+                    '${_selectedTokens.length}/${AppConfig.maxTokensPerIndex} tokens selected',
                     style: AppTheme.bodyMedium.copyWith(
                       color: AppTheme.successColor,
                       fontWeight: FontWeight.w600,
@@ -162,37 +225,78 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
           ),
         ),
         Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingL),
-            itemCount: _availableTokens.length,
-            itemBuilder: (context, index) {
-              final token = _availableTokens[index];
-              final isSelected = _selectedTokens.any((t) => t.token.id == token.id);
-              return _buildTokenItem(token, isSelected);
-            },
-          ),
+          child: _selectedTokens.isEmpty && _searchResults.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.search,
+                        size: 64,
+                        color: AppTheme.textTertiary,
+                      ),
+                      const SizedBox(height: AppTheme.spacingM),
+                      Text(
+                        'Search for tokens to add to your index',
+                        style: AppTheme.bodyMedium.copyWith(
+                          color: AppTheme.textTertiary,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingL),
+                  children: [
+                    if (_selectedTokens.isNotEmpty) ...[
+                      Text(
+                        'Selected Tokens',
+                        style: AppTheme.bodyLarge.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: AppTheme.spacingM),
+                      ..._selectedTokens.map((selected) => _buildSelectedTokenItem(selected)),
+                      const SizedBox(height: AppTheme.spacingL),
+                    ],
+                    if (_searchResults.isNotEmpty) ...[
+                      Text(
+                        'Search Results',
+                        style: AppTheme.bodyLarge.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: AppTheme.spacingM),
+                      ..._searchResults.map((token) {
+                        final isSelected = _selectedTokens.any((t) => t.token.id == token.id);
+                        return _buildSearchResultItem(token, isSelected);
+                      }),
+                    ],
+                  ],
+                ),
         ),
       ],
     );
   }
 
-  Widget _buildTokenItem(Token token, bool isSelected) {
-    final isPositive = token.priceChange24h >= 0;
+  Widget _buildSearchResultItem(JupiterToken token, bool isSelected) {
     return GestureDetector(
       onTap: () {
-        setState(() {
-          if (isSelected) {
+        if (isSelected) {
+          setState(() {
             _selectedTokens.removeWhere((t) => t.token.id == token.id);
-          } else {
-            if (_selectedTokens.length < 10) {
-              _selectedTokens.add(TokenAllocation(token: token, percentage: 0));
-            } else {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Maximum 10 tokens allowed')),
-              );
-            }
+          });
+        } else {
+          if (_selectedTokens.length >= AppConfig.maxTokensPerIndex) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Maximum ${AppConfig.maxTokensPerIndex} tokens allowed')),
+            );
+            return;
           }
-        });
+          setState(() {
+            _selectedTokens.add(SelectedToken(token: token));
+          });
+        }
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: AppTheme.spacingM),
@@ -208,58 +312,91 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
         ),
         child: Row(
           children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: AppTheme.primaryColor.withOpacity(0.2),
+            if (token.icon != null)
+              ClipRRect(
                 borderRadius: BorderRadius.circular(24),
-              ),
-              child: Center(
-                child: Text(
-                  token.symbol[0],
-                  style: AppTheme.headingSmall.copyWith(
-                    color: AppTheme.primaryColor,
+                child: Image.network(
+                  token.icon!,
+                  width: 48,
+                  height: 48,
+                  errorBuilder: (context, error, stackTrace) => Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryColor.withOpacity(0.2),
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Center(
+                      child: Text(
+                        token.symbol[0],
+                        style: AppTheme.headingSmall.copyWith(
+                          color: AppTheme.primaryColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            else
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: AppTheme.primaryColor.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Center(
+                  child: Text(
+                    token.symbol[0],
+                    style: AppTheme.headingSmall.copyWith(
+                      color: AppTheme.primaryColor,
+                    ),
                   ),
                 ),
               ),
-            ),
             const SizedBox(width: AppTheme.spacingM),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    token.symbol,
-                    style: AppTheme.bodyLarge.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                  Row(
+                    children: [
+                      Text(
+                        token.symbol.toUpperCase(),
+                        style: AppTheme.bodyLarge.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (token.isVerified) ...[
+                        const SizedBox(width: 4),
+                        const Icon(
+                          Icons.verified,
+                          size: 16,
+                          color: AppTheme.successColor,
+                        ),
+                      ],
+                    ],
                   ),
+                  const SizedBox(height: 2),
                   Text(
-                    token.name,
-                    style: AppTheme.bodySmall,
+                    token.id,
+                    style: AppTheme.bodySmall.copyWith(
+                      color: AppTheme.textTertiary,
+                      fontSize: 10,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  '\$${token.currentPrice.toStringAsFixed(2)}',
-                  style: AppTheme.bodyLarge.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+            if (token.usdPrice != null)
+              Text(
+                '\$${token.usdPrice!.toStringAsFixed(4)}',
+                style: AppTheme.bodyMedium.copyWith(
+                  fontWeight: FontWeight.w600,
                 ),
-                Text(
-                  '${isPositive ? '+' : ''}${token.priceChange24h.toStringAsFixed(2)}%',
-                  style: AppTheme.bodySmall.copyWith(
-                    color: isPositive ? AppTheme.successColor : AppTheme.errorColor,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
+              ),
             const SizedBox(width: AppTheme.spacingM),
             Icon(
               isSelected ? Icons.check_circle : Icons.circle_outlined,
@@ -271,76 +408,7 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
     );
   }
 
-  Widget _buildAllocationStep() {
-    final totalAllocation = _selectedTokens.fold<double>(
-      0,
-      (sum, item) => sum + item.percentage,
-    );
-    final isValid = (totalAllocation - 100).abs() < 0.01;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(AppTheme.spacingL),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Set Allocations',
-                style: AppTheme.headingLarge,
-              ),
-              const SizedBox(height: AppTheme.spacingM),
-              Text(
-                'Distribute 100% across your selected tokens',
-                style: AppTheme.bodyMedium,
-              ),
-              const SizedBox(height: AppTheme.spacingM),
-              Container(
-                padding: const EdgeInsets.all(AppTheme.spacingM),
-                decoration: BoxDecoration(
-                  color: isValid
-                      ? AppTheme.successColor.withOpacity(0.1)
-                      : AppTheme.warningColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(AppTheme.radiusM),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Total Allocation',
-                      style: AppTheme.bodyLarge.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: isValid ? AppTheme.successColor : AppTheme.warningColor,
-                      ),
-                    ),
-                    Text(
-                      '${totalAllocation.toStringAsFixed(1)}%',
-                      style: AppTheme.headingMedium.copyWith(
-                        color: isValid ? AppTheme.successColor : AppTheme.warningColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingL),
-            itemCount: _selectedTokens.length,
-            itemBuilder: (context, index) {
-              return _buildAllocationItem(index);
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAllocationItem(int index) {
-    final allocation = _selectedTokens[index];
+  Widget _buildSelectedTokenItem(SelectedToken selected) {
     return Container(
       margin: const EdgeInsets.only(bottom: AppTheme.spacingM),
       padding: const EdgeInsets.all(AppTheme.spacingM),
@@ -349,114 +417,126 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
         borderRadius: BorderRadius.circular(AppTheme.radiusM),
         boxShadow: AppTheme.cardShadow,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Container(
+          if (selected.token.icon != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: Image.network(
+                selected.token.icon!,
                 width: 40,
                 height: 40,
-                decoration: BoxDecoration(
-                  color: AppTheme.primaryColor.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Center(
-                  child: Text(
-                    allocation.token.symbol[0],
-                    style: AppTheme.bodyLarge.copyWith(
-                      color: AppTheme.primaryColor,
-                      fontWeight: FontWeight.w600,
-                    ),
+                errorBuilder: (context, error, stackTrace) => Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryColor.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(20),
                   ),
-                ),
-              ),
-              const SizedBox(width: AppTheme.spacingM),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      allocation.token.symbol,
+                  child: Center(
+                    child: Text(
+                      selected.token.symbol[0],
                       style: AppTheme.bodyLarge.copyWith(
+                        color: AppTheme.primaryColor,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    Text(
-                      allocation.token.name,
-                      style: AppTheme.bodySmall,
-                    ),
-                  ],
+                  ),
                 ),
               ),
-              Text(
-                '${allocation.percentage.toStringAsFixed(1)}%',
-                style: AppTheme.headingSmall,
+            )
+          else
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppTheme.primaryColor.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(20),
               ),
-            ],
+              child: Center(
+                child: Text(
+                  selected.token.symbol[0],
+                  style: AppTheme.bodyLarge.copyWith(
+                    color: AppTheme.primaryColor,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(width: AppTheme.spacingM),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  selected.token.symbol.toUpperCase(),
+                  style: AppTheme.bodyLarge.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  selected.token.name,
+                  style: AppTheme.bodySmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: AppTheme.spacingM),
-          Row(
-            children: [
-              Expanded(
-                child: Slider(
-                  value: allocation.percentage,
-                  min: 0,
-                  max: 100,
-                  divisions: 100,
-                  label: '${allocation.percentage.toStringAsFixed(1)}%',
-                  onChanged: (value) {
-                    setState(() {
-                      _selectedTokens[index] = TokenAllocation(
-                        token: allocation.token,
-                        percentage: value,
-                      );
-                    });
-                  },
-                ),
+          SizedBox(
+            width: 80,
+            child: TextFormField(
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                hintText: '0',
+                suffixText: '%',
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               ),
-              SizedBox(
-                width: 80,
-                child: TextField(
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    suffixText: '%',
-                    isDense: true,
-                  ),
-                  controller: TextEditingController(
-                    text: allocation.percentage.toStringAsFixed(1),
-                  ),
-                  onSubmitted: (value) {
-                    final percentage = double.tryParse(value) ?? 0;
-                    setState(() {
-                      _selectedTokens[index] = TokenAllocation(
-                        token: allocation.token,
-                        percentage: percentage.clamp(0, 100),
-                      );
-                    });
-                  },
-                ),
-              ),
-            ],
+              initialValue: selected.allocation > 0
+                  ? selected.allocation.toStringAsFixed(0)
+                  : '',
+              onChanged: (value) {
+                final allocation = double.tryParse(value) ?? 0;
+                selected.allocation = allocation.clamp(0, 100);
+              },
+            ),
+          ),
+          const SizedBox(width: AppTheme.spacingS),
+          IconButton(
+            icon: const Icon(Icons.close, size: 20),
+            onPressed: () {
+              setState(() {
+                _selectedTokens.remove(selected);
+              });
+            },
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildReviewStep() {
+  Widget _buildConfirmationStep() {
+    final totalAllocation = _selectedTokens.fold<double>(
+      0,
+      (sum, item) => sum + item.allocation,
+    );
+    final isAllocationValid = (totalAllocation - 100).abs() < 0.01;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppTheme.spacingL),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Review & Publish',
+            'Confirm & Invest',
             style: AppTheme.headingLarge,
           ),
           const SizedBox(height: AppTheme.spacingM),
           Text(
-            'Review your index details before creating',
+            'Review your index and enter investment amount',
             style: AppTheme.bodyMedium,
           ),
           const SizedBox(height: AppTheme.spacingXL),
@@ -474,7 +554,9 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
               children: [
                 Text(
                   'Index Name',
-                  style: AppTheme.bodySmall,
+                  style: AppTheme.bodySmall.copyWith(
+                    color: AppTheme.textTertiary,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -486,7 +568,47 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
           ),
           const SizedBox(height: AppTheme.spacingM),
           
-          // Allocations
+          // Allocation Status
+          Container(
+            padding: const EdgeInsets.all(AppTheme.spacingM),
+            decoration: BoxDecoration(
+              color: isAllocationValid
+                  ? AppTheme.successColor.withOpacity(0.1)
+                  : AppTheme.warningColor.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(AppTheme.radiusM),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Total Allocation',
+                  style: AppTheme.bodyLarge.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: isAllocationValid ? AppTheme.successColor : AppTheme.warningColor,
+                  ),
+                ),
+                Text(
+                  '${totalAllocation.toStringAsFixed(1)}%',
+                  style: AppTheme.headingMedium.copyWith(
+                    color: isAllocationValid ? AppTheme.successColor : AppTheme.warningColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (!isAllocationValid)
+            Padding(
+              padding: const EdgeInsets.only(top: AppTheme.spacingS),
+              child: Text(
+                'Allocations must total 100%',
+                style: AppTheme.bodySmall.copyWith(
+                  color: AppTheme.errorColor,
+                ),
+              ),
+            ),
+          const SizedBox(height: AppTheme.spacingM),
+          
+          // Token Allocations
           Container(
             padding: const EdgeInsets.all(AppTheme.spacingM),
             decoration: BoxDecoration(
@@ -499,22 +621,24 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
               children: [
                 Text(
                   'Token Allocations',
-                  style: AppTheme.bodySmall,
+                  style: AppTheme.bodySmall.copyWith(
+                    color: AppTheme.textTertiary,
+                  ),
                 ),
                 const SizedBox(height: AppTheme.spacingM),
-                ..._selectedTokens.map((allocation) {
+                ..._selectedTokens.map((selected) {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Row(
                       children: [
                         Expanded(
                           child: Text(
-                            allocation.token.symbol,
+                            selected.token.symbol.toUpperCase(),
                             style: AppTheme.bodyLarge,
                           ),
                         ),
                         Text(
-                          '${allocation.percentage.toStringAsFixed(1)}%',
+                          '${selected.allocation.toStringAsFixed(1)}%',
                           style: AppTheme.bodyLarge.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
@@ -528,76 +652,45 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
           ),
           const SizedBox(height: AppTheme.spacingL),
           
-          // Publish Toggle
+          // Investment Amount
+          TextField(
+            controller: _investmentController,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Investment Amount (USD)',
+              hintText: 'Enter amount to invest',
+              prefixIcon: Icon(Icons.attach_money),
+            ),
+            onChanged: (value) {
+              setState(() {
+                // This will trigger a rebuild with the latest input
+                _investmentController.text = value;
+              });
+            },
+          ),
+          const SizedBox(height: AppTheme.spacingM),
           Container(
             padding: const EdgeInsets.all(AppTheme.spacingM),
             decoration: BoxDecoration(
-              color: AppTheme.cardColor,
+              color: AppTheme.primaryColor.withOpacity(0.1),
               borderRadius: BorderRadius.circular(AppTheme.radiusM),
-              boxShadow: AppTheme.cardShadow,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Publish Index',
-                            style: AppTheme.bodyLarge.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Make your index discoverable and earn 1% commission',
-                            style: AppTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                    Switch(
-                      value: _isPublished,
-                      onChanged: (value) {
-                        setState(() {
-                          _isPublished = value;
-                        });
-                      },
-                    ),
-                  ],
+                const Icon(
+                  Icons.info_outline,
+                  color: AppTheme.primaryColor,
+                  size: 20,
                 ),
-                if (_isPublished) ...[
-                  const SizedBox(height: AppTheme.spacingM),
-                  Container(
-                    padding: const EdgeInsets.all(AppTheme.spacingM),
-                    decoration: BoxDecoration(
-                      color: AppTheme.successColor.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(AppTheme.radiusM),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.info_outline,
-                          color: AppTheme.successColor,
-                          size: 20,
-                        ),
-                        const SizedBox(width: AppTheme.spacingM),
-                        Expanded(
-                          child: Text(
-                            'Your allocation percentages will remain private',
-                            style: AppTheme.bodySmall.copyWith(
-                              color: AppTheme.successColor,
-                            ),
-                          ),
-                        ),
-                      ],
+                const SizedBox(width: AppTheme.spacingM),
+                Expanded(
+                  child: Text(
+                    'Your tokens will be purchased according to the allocations above',
+                    style: AppTheme.bodySmall.copyWith(
+                      color: AppTheme.primaryColor,
                     ),
                   ),
-                ],
+                ),
               ],
             ),
           ),
@@ -607,6 +700,7 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
   }
 
   Widget _buildBottomBar() {
+    final canProceed = _canProceed();
     return Container(
       padding: const EdgeInsets.all(AppTheme.spacingL),
       decoration: BoxDecoration(
@@ -622,7 +716,7 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
       child: SafeArea(
         child: CustomButton(
           text: _getButtonText(),
-          onPressed: _canProceed() ? _handleNext : () {},
+          onPressed: canProceed ? () => _handleNext() : null,
           isLoading: _isLoading,
         ),
       ),
@@ -634,10 +728,8 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
       case 0:
         return 'Continue';
       case 1:
-        return 'Set Allocations';
+        return 'Confirm & Invest';
       case 2:
-        return 'Review';
-      case 3:
         return 'Create Index';
       default:
         return 'Continue';
@@ -649,35 +741,78 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
       case 0:
         return _nameController.text.trim().isNotEmpty;
       case 1:
-        return _selectedTokens.length >= 2;
+        // Just check that tokens are selected, validation happens on next click
+        return _selectedTokens.isNotEmpty;
       case 2:
         final totalAllocation = _selectedTokens.fold<double>(
           0,
-          (sum, item) => sum + item.percentage,
+          (sum, item) => sum + item.allocation,
         );
-        return (totalAllocation - 100).abs() < 0.01;
-      case 3:
-        return true;
+        final isAllocationValid = (totalAllocation - 100).abs() < 0.01;
+        final hasInvestmentAmount = _investmentController.text.trim().isNotEmpty &&
+            (double.tryParse(_investmentController.text) ?? 0) > 0;
+        return isAllocationValid && hasInvestmentAmount;
       default:
         return false;
     }
   }
 
+  String? _validateAllocations() {
+    if (_selectedTokens.isEmpty) {
+      return 'Please select at least one token';
+    }
+
+    // Check for zero allocations
+    final hasZeroAllocation = _selectedTokens.any((token) => token.allocation <= 0);
+    if (hasZeroAllocation) {
+      return 'All tokens must have an allocation greater than 0%';
+    }
+
+    // Check total allocation
+    final totalAllocation = _selectedTokens.fold<double>(
+      0,
+      (sum, item) => sum + item.allocation,
+    );
+
+    if (totalAllocation < 100) {
+      return 'Total allocation is ${totalAllocation.toStringAsFixed(1)}%. Must equal 100%';
+    } else if (totalAllocation > 100) {
+      return 'Total allocation is ${totalAllocation.toStringAsFixed(1)}%. Must equal 100%';
+    }
+
+    return null; // Valid
+  }
+
   Future<void> _handleNext() async {
-    if (_currentStep < 3) {
+    if (_currentStep < 2) {
+      // Validate allocations when moving from step 1 to step 2
+      if (_currentStep == 1) {
+        final error = _validateAllocations();
+        if (error != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(error),
+              backgroundColor: AppTheme.errorColor,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+          return;
+        }
+      }
+      
       setState(() {
         _currentStep++;
       });
     } else {
-      // Create index
+      // Create index and invest
       setState(() {
         _isLoading = true;
       });
 
-      // TODO: Implement actual index creation
-      // 1. Call backend API to create index
-      // 2. Store allocations privately
-      // 3. Optionally publish index
+      // TODO: Implement actual index creation and investment
+      // 1. Call backend API to create index with allocations
+      // 2. Execute investment transaction
+      // 3. Navigate to portfolio
 
       await Future.delayed(const Duration(seconds: 2));
 
@@ -723,9 +858,7 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
             ),
             const SizedBox(height: AppTheme.spacingM),
             Text(
-              _isPublished
-                  ? 'Your index is now live and discoverable by investors'
-                  : 'Your index has been created successfully',
+              'Your index has been created and investment executed successfully',
               style: AppTheme.bodyMedium,
               textAlign: TextAlign.center,
             ),
@@ -733,10 +866,10 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
         ),
         actions: [
           CustomButton(
-            text: 'View Dashboard',
+            text: 'View Portfolio',
             onPressed: () {
               Navigator.pop(context);
-              context.go('/dashboard');
+              context.go('/portfolio');
             },
           ),
         ],
@@ -747,6 +880,9 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _searchController.dispose();
+    _investmentController.dispose();
+    _debounce?.cancel();
     super.dispose();
   }
 }

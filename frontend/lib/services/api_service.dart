@@ -281,4 +281,20 @@ class ApiService {
       throw Exception('Failed to load tokens: ${response.body}');
     }
   }
+
+  // Jupiter Token Search
+  static Future<List<dynamic>> searchJupiterTokens(String query) async {
+    if (query.isEmpty) return [];
+    
+    final response = await http.get(
+      Uri.parse('${AppConfig.jupiterSearchApiUrl}?query=$query'),
+    );
+
+    if (response.statusCode == 200) {
+      final List<dynamic> data = jsonDecode(response.body);
+      return data;
+    } else {
+      throw Exception('Failed to search tokens: ${response.body}');
+    }
+  }
 }
