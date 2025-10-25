@@ -1,0 +1,146 @@
+// Prisma Schema for IndexOne
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// Users table (Privy-authenticated users)
+model User {
+  id                       String        @id @default(uuid())
+  privyId                  String        @unique @map("privy_id")
+  walletAddress            String        @unique @map("wallet_address")
+  email                    String?
+  name                     String?
+  totalInvested            Decimal       @default(0) @map("total_invested") @db.Decimal(20, 2)
+  portfolioValue           Decimal       @default(0) @map("portfolio_value") @db.Decimal(20, 2)
+  totalCommissionsEarned   Decimal       @default(0) @map("total_commissions_earned") @db.Decimal(20, 2)
+  createdAt                DateTime      @default(now()) @map("created_at")
+  updatedAt                DateTime      @updatedAt @map("updated_at")
+
+  // Relations
+  indexes                  Index[]
+  investments              Investment[]
+  commissions              Commission[]
+
+  @@map("users")
+}
+
+// No Token model - using Jupiter API for token data dynamically
+
+// Indexes table
+model Index {
+  id             String           @id @default(uuid())
+  name           String
+  creatorId      String           @map("creator_id")
+  isPublished    Boolean          @default(false) @map("is_published")
+  totalInvested  Decimal          @default(0) @map("total_invested") @db.Decimal(20, 2)
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  // Relations
+  creator        User             @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  allocations    IndexAllocation[]
+  investments    Investment[]
+  commissions    Commission[]
+  performanceHistory PerformanceHistory[]
+
+  @@index([creatorId])
+  @@index([isPublished])
+  @@map("indexes")
+}
+
+// Index allocations table (PRIVATE - never expose percentages publicly)
+model IndexAllocation {
+  id              String   @id @default(uuid())
+  indexId         String   @map("index_id")
+  tokenMintAddress String  @map("token_mint_address") // Solana token mint address
+  percentage      Decimal  @db.Decimal(5, 2)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  // Relations
+  index           Index    @relation(fields: [indexId], references: [id], onDelete: Cascade)
+
+  @@unique([indexId, tokenMintAddress])
+  @@index([indexId])
+  @@map("index_allocations")
+}
+
+// Investments table
+model Investment {
+  id              String            @id @default(uuid())
+  userId          String            @map("user_id")
+  indexId         String            @map("index_id")
+  amount          Decimal           @db.Decimal(20, 2)
+  transactionHash String?           @map("transaction_hash")
+  investedAt      DateTime          @default(now()) @map("invested_at")
+
+  // Relations
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  index           Index             @relation(fields: [indexId], references: [id], onDelete: Cascade)
+  commissions     Commission[]
+  tokens          InvestmentToken[]
+
+  @@index([userId])
+  @@index([indexId])
+  @@index([investedAt])
+  @@map("investments")
+}
+
+// Commissions table
+model Commission {
+  id              String     @id @default(uuid())
+  creatorId       String     @map("creator_id")
+  investmentId    String     @map("investment_id")
+  indexId         String     @map("index_id")
+  amount          Decimal    @db.Decimal(20, 2)
+  transactionHash String?    @map("transaction_hash")
+  paidAt          DateTime   @default(now()) @map("paid_at")
+
+  // Relations
+  creator         User       @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  investment      Investment @relation(fields: [investmentId], references: [id], onDelete: Cascade)
+  index           Index      @relation(fields: [indexId], references: [id], onDelete: Cascade)
+
+  @@index([creatorId])
+  @@index([paidAt])
+  @@map("commissions")
+}
+
+// Performance history table (for charts)
+model PerformanceHistory {
+  id        String   @id @default(uuid())
+  indexId   String   @map("index_id")
+  date      DateTime @db.Date
+  value     Decimal  @db.Decimal(20, 2)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  index     Index    @relation(fields: [indexId], references: [id], onDelete: Cascade)
+
+  @@unique([indexId, date])
+  @@index([indexId])
+  @@index([date])
+  @@map("performance_history")
+}
+
+// Investment tokens table (tracks actual token holdings per investment)
+model InvestmentToken {
+  id              String     @id @default(uuid())
+  investmentId    String     @map("investment_id")
+  tokenMintAddress String    @map("token_mint_address") // Solana token mint address
+  amount          Decimal    @db.Decimal(20, 8)
+  purchasePrice   Decimal    @map("purchase_price") @db.Decimal(20, 8)
+  createdAt       DateTime   @default(now()) @map("created_at")
+
+  // Relations
+  investment      Investment @relation(fields: [investmentId], references: [id], onDelete: Cascade)
+
+  @@index([investmentId])
+  @@map("investment_tokens")
+}
