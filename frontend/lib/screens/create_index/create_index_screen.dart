@@ -177,6 +177,22 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
                 'Search and select up to ${AppConfig.maxTokensPerIndex} tokens for your index',
                 style: AppTheme.bodyMedium,
               ),
+              const SizedBox(height: AppTheme.spacingM),
+              if (_selectedTokens.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.all(AppTheme.spacingM),
+                  decoration: BoxDecoration(
+                    color: AppTheme.successColor.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusM),
+                  ),
+                  child: Text(
+                    '${_selectedTokens.length}/${AppConfig.maxTokensPerIndex} tokens selected',
+                    style: AppTheme.bodyMedium.copyWith(
+                      color: AppTheme.successColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
               const SizedBox(height: AppTheme.spacingL),
               TextField(
                 controller: _searchController,
@@ -205,28 +221,31 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
                 ),
                 onChanged: _searchTokens,
               ),
-              const SizedBox(height: AppTheme.spacingM),
-              if (_selectedTokens.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.all(AppTheme.spacingM),
-                  decoration: BoxDecoration(
-                    color: AppTheme.successColor.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(AppTheme.radiusM),
-                  ),
-                  child: Text(
-                    '${_selectedTokens.length}/${AppConfig.maxTokensPerIndex} tokens selected',
-                    style: AppTheme.bodyMedium.copyWith(
-                      color: AppTheme.successColor,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
             ],
           ),
         ),
         Expanded(
-          child: _selectedTokens.isEmpty && _searchResults.isEmpty
-              ? Center(
+          child: Stack(
+            children: [
+              // Selected tokens (background layer)
+              if (_searchResults.isEmpty && _selectedTokens.isNotEmpty)
+                ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingL),
+                  children: [
+                    Text(
+                      'Selected Tokens',
+                      style: AppTheme.bodyLarge.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: AppTheme.spacingM),
+                    ..._selectedTokens.map((selected) => _buildSelectedTokenItem(selected)),
+                  ],
+                ),
+              
+              // Empty state
+              if (_selectedTokens.isEmpty && _searchResults.isEmpty)
+                Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -244,36 +263,24 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
                       ),
                     ],
                   ),
-                )
-              : ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingL),
-                  children: [
-                    if (_selectedTokens.isNotEmpty) ...[
-                      Text(
-                        'Selected Tokens',
-                        style: AppTheme.bodyLarge.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: AppTheme.spacingM),
-                      ..._selectedTokens.map((selected) => _buildSelectedTokenItem(selected)),
-                      const SizedBox(height: AppTheme.spacingL),
-                    ],
-                    if (_searchResults.isNotEmpty) ...[
-                      Text(
-                        'Search Results',
-                        style: AppTheme.bodyLarge.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: AppTheme.spacingM),
+                ),
+              
+              // Search results (foreground layer - covers selected tokens)
+              if (_searchResults.isNotEmpty)
+                Container(
+                  color: AppTheme.backgroundColor,
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingL),
+                    children: [
                       ..._searchResults.map((token) {
                         final isSelected = _selectedTokens.any((t) => t.token.id == token.id);
                         return _buildSearchResultItem(token, isSelected);
                       }),
                     ],
-                  ],
+                  ),
                 ),
+            ],
+          ),
         ),
       ],
     );
