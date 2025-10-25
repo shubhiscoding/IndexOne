@@ -9,7 +9,7 @@ class PrivyService {
   
   static const String _tokenKey = 'privy_auth_token';
   static const String _userKey = 'privy_user_data';
-  static const String _backendUrl = 'http://localhost:3000'; // TODO: Replace with production URL
+  static const String _backendUrl = 'https://360414df899d.ngrok-free.app'; // TODO: Replace with production URL
 
   /// Initialize Privy
   static void initialize() {
@@ -61,7 +61,17 @@ class PrivyService {
       final user = await _privy.getUser();
       if (user != null) {
         final tokenResult = await user.getAccessToken();
-        return tokenResult.toString();
+        String? token;
+        tokenResult.fold(
+          onSuccess: (t) {
+            token = t;
+          },
+          onFailure: (error) {
+            print('Failed to get access token: ${error.message}');
+            token = null;
+          },
+        );
+        return token;
       }
       return null;
     } catch (e) {

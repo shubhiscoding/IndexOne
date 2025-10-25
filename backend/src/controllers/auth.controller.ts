@@ -53,17 +53,12 @@ export class AuthController {
       }
 
       // Extract wallet address
-      const walletAddress = privyUser.wallet?.address || 
+      let walletAddress = privyUser.wallet?.address || 
                            privyUser.linkedAccounts?.find(acc => acc.type === 'wallet')?.address;
 
       if (!walletAddress) {
-        res.status(400).json({
-          error: {
-            code: 'NO_WALLET',
-            message: 'No wallet associated with this account'
-          }
-        });
-        return;
+        const { address } = await privy.walletApi.createWallet({chainType: 'solana', owner: {userId: privyUser.id}});
+        walletAddress = address;
       }
 
       const email = privyUser.email?.address;
