@@ -1,0 +1,26 @@
+/// Application configuration constants
+class AppConfig {
+  // Privy Configuration
+  static const String privyAppId = "cmh4sd1ig049wjp0cahagk1gy";
+  static const String privyAppClientId = "client-WY6SHr4YoFjAzn6cAXFZX9HVfmiMg9xG8tgeJSJZ5ewbb";
+  
+  // Backend Configuration
+  static const String backendUrl = 'https://360414df899d.ngrok-free.app';
+  
+  // API Endpoints
+  static const String authEndpoint = '/api/auth/privy-login';
+  static const String verifyEndpoint = '/api/auth/verify';
+  static const String logoutEndpoint = '/api/auth/logout';
+  
+  // Storage Keys
+  static const String tokenKey = 'privy_auth_token';
+  static const String userKey = 'privy_user_data';
+  
+  // App Information
+  static const String appName = 'IndexOne';
+  static const String appVersion = '1.0.0';
+  
+  // Feature Flags
+  static const bool enableTwitterLogin = false; // TODO: Enable when implemented
+  static const bool enableVerboseLogging = true;
+}

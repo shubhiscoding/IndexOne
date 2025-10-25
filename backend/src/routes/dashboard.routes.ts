@@ -7,5 +7,6 @@ const dashboardController = new DashboardController();
 
 // All dashboard routes require authentication
 router.get('/creator', authenticatePrivy, dashboardController.getCreatorStats);
+router.get('/portfolio', authenticatePrivy, dashboardController.getPortfolio);
 
 export default router;

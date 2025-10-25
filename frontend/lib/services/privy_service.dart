@@ -2,21 +2,20 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:privy_flutter/privy_flutter.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../config/app_config.dart';
 
 class PrivyService {
   static late Privy _privy;
   static const _storage = FlutterSecureStorage();
-  
-  static const String _tokenKey = 'privy_auth_token';
-  static const String _userKey = 'privy_user_data';
-  static const String _backendUrl = 'https://360414df899d.ngrok-free.app'; // TODO: Replace with production URL
 
   /// Initialize Privy
   static void initialize() {
     final privyConfig = PrivyConfig(
-      appId: "cmh4sd1ig049wjp0cahagk1gy",
-      appClientId: "client-WY6SHr4YoFjAzn6cAXFZX9HVfmiMg9xG8tgeJSJZ5ewbb",
-      logLevel: PrivyLogLevel.verbose,
+      appId: AppConfig.privyAppId,
+      appClientId: AppConfig.privyAppClientId,
+      logLevel: AppConfig.enableVerboseLogging 
+          ? PrivyLogLevel.verbose 
+          : PrivyLogLevel.error,
     );
 
     _privy = Privy.init(config: privyConfig);
@@ -84,7 +83,7 @@ class PrivyService {
   static Future<Map<String, dynamic>?> authenticateWithBackend(String authToken) async {
     try {
       final response = await http.post(
-        Uri.parse('$_backendUrl/api/auth/privy-login'),
+        Uri.parse('${AppConfig.backendUrl}${AppConfig.authEndpoint}'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'authToken': authToken}),
       );
@@ -93,8 +92,8 @@ class PrivyService {
         final data = jsonDecode(response.body);
         
         // Store token and user data locally
-        await _storage.write(key: _tokenKey, value: authToken);
-        await _storage.write(key: _userKey, value: jsonEncode(data['user']));
+        await _storage.write(key: AppConfig.tokenKey, value: authToken);
+        await _storage.write(key: AppConfig.userKey, value: jsonEncode(data['user']));
         
         return data;
       } else {
@@ -131,12 +130,12 @@ class PrivyService {
 
   /// Get stored auth token
   static Future<String?> getAuthToken() async {
-    return await _storage.read(key: _tokenKey);
+    return await _storage.read(key: AppConfig.tokenKey);
   }
 
   /// Get stored user data
   static Future<Map<String, dynamic>?> getUserData() async {
-    final userJson = await _storage.read(key: _userKey);
+    final userJson = await _storage.read(key: AppConfig.userKey);
     if (userJson != null) {
       return jsonDecode(userJson);
     }
@@ -153,8 +152,8 @@ class PrivyService {
   static Future<void> logout() async {
     try {
       await _privy.logout();
-      await _storage.delete(key: _tokenKey);
-      await _storage.delete(key: _userKey);
+      await _storage.delete(key: AppConfig.tokenKey);
+      await _storage.delete(key: AppConfig.userKey);
     } catch (e) {
       print('Logout error: $e');
     }

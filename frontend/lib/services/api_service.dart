@@ -3,19 +3,20 @@ import 'package:http/http.dart' as http;
 import '../models/index_model.dart';
 import '../models/token_model.dart';
 import '../models/user_model.dart';
+import '../config/app_config.dart';
+import 'privy_service.dart';
 
 class ApiService {
-  // TODO: Replace with actual API base URL
-  static const String baseUrl = 'https://api.indexone.com';
-  
-  // TODO: Store token securely using flutter_secure_storage
-  static String? _authToken;
+  static String get baseUrl => AppConfig.backendUrl;
 
   // Headers
-  static Map<String, String> get _headers => {
-    'Content-Type': 'application/json',
-    if (_authToken != null) 'Authorization': 'Bearer $_authToken',
-  };
+  static Future<Map<String, String>> _getHeaders() async {
+    final token = await PrivyService.getAuthToken();
+    return {
+      'Content-Type': 'application/json',
+      if (token != null) 'Authorization': 'Bearer $token',
+    };
+  }
 
   // Authentication
   static Future<Map<String, dynamic>> signup({
@@ -23,9 +24,10 @@ class ApiService {
     required String password,
     required String name,
   }) async {
+    final headers = await _getHeaders();
     final response = await http.post(
       Uri.parse('$baseUrl/api/auth/signup'),
-      headers: _headers,
+      headers: headers,
       body: jsonEncode({
         'email': email,
         'password': password,
@@ -35,7 +37,6 @@ class ApiService {
 
     if (response.statusCode == 201) {
       final data = jsonDecode(response.body);
-      _authToken = data['token'];
       return data;
     } else {
       throw Exception('Failed to signup: ${response.body}');
@@ -46,9 +47,10 @@ class ApiService {
     required String email,
     required String password,
   }) async {
+    final headers = await _getHeaders();
     final response = await http.post(
       Uri.parse('$baseUrl/api/auth/login'),
-      headers: _headers,
+      headers: headers,
       body: jsonEncode({
         'email': email,
         'password': password,
@@ -57,7 +59,6 @@ class ApiService {
 
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body);
-      _authToken = data['token'];
       return data;
     } else {
       throw Exception('Failed to login: ${response.body}');
@@ -65,8 +66,7 @@ class ApiService {
   }
 
   static Future<void> logout() async {
-    _authToken = null;
-    // TODO: Clear stored token from secure storage
+    await PrivyService.logout();
   }
 
   // Indexes
@@ -82,7 +82,8 @@ class ApiService {
       queryParameters: queryParams.isEmpty ? null : queryParams,
     );
 
-    final response = await http.get(uri, headers: _headers);
+    final headers = await _getHeaders();
+    final response = await http.get(uri, headers: headers);
 
     if (response.statusCode == 200) {
       final List<dynamic> data = jsonDecode(response.body);
@@ -93,9 +94,10 @@ class ApiService {
   }
 
   static Future<IndexDetail> getIndexDetail(String indexId) async {
+    final headers = await _getHeaders();
     final response = await http.get(
       Uri.parse('$baseUrl/api/indexes/$indexId'),
-      headers: _headers,
+      headers: headers,
     );
 
     if (response.statusCode == 200) {
@@ -110,9 +112,10 @@ class ApiService {
     required List<TokenAllocation> allocations,
     required bool isPublished,
   }) async {
+    final headers = await _getHeaders();
     final response = await http.post(
       Uri.parse('$baseUrl/api/indexes'),
-      headers: _headers,
+      headers: headers,
       body: jsonEncode({
         'name': name,
         'allocations': allocations.map((a) => a.toJson()).toList(),
@@ -140,9 +143,10 @@ class ApiService {
     }
     if (isPublished != null) body['is_published'] = isPublished;
 
+    final headers = await _getHeaders();
     final response = await http.put(
       Uri.parse('$baseUrl/api/indexes/$indexId'),
-      headers: _headers,
+      headers: headers,
       body: jsonEncode(body),
     );
 
@@ -154,9 +158,10 @@ class ApiService {
   }
 
   static Future<void> publishIndex(String indexId, bool publish) async {
+    final headers = await _getHeaders();
     final response = await http.post(
       Uri.parse('$baseUrl/api/indexes/$indexId/publish'),
-      headers: _headers,
+      headers: headers,
       body: jsonEncode({'is_published': publish}),
     );
 
@@ -170,9 +175,10 @@ class ApiService {
     required String indexId,
     required double amount,
   }) async {
+    final headers = await _getHeaders();
     final response = await http.post(
       Uri.parse('$baseUrl/api/investments'),
-      headers: _headers,
+      headers: headers,
       body: jsonEncode({
         'index_id': indexId,
         'amount': amount,
@@ -187,9 +193,10 @@ class ApiService {
   }
 
   static Future<List<Investment>> getUserInvestments() async {
+    final headers = await _getHeaders();
     final response = await http.get(
       Uri.parse('$baseUrl/api/investments/user'),
-      headers: _headers,
+      headers: headers,
     );
 
     if (response.statusCode == 200) {
@@ -202,9 +209,10 @@ class ApiService {
 
   // Dashboard
   static Future<CreatorStats> getCreatorStats() async {
+    final headers = await _getHeaders();
     final response = await http.get(
       Uri.parse('$baseUrl/api/dashboard/creator'),
-      headers: _headers,
+      headers: headers,
     );
 
     if (response.statusCode == 200) {
@@ -214,10 +222,25 @@ class ApiService {
     }
   }
 
+  static Future<Map<String, dynamic>> getPortfolio() async {
+    final headers = await _getHeaders();
+    final response = await http.get(
+      Uri.parse('$baseUrl/api/dashboard/portfolio'),
+      headers: headers,
+    );
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    } else {
+      throw Exception('Failed to load portfolio: ${response.body}');
+    }
+  }
+
   static Future<List<CryptoIndex>> getMyIndexes() async {
+    final headers = await _getHeaders();
     final response = await http.get(
       Uri.parse('$baseUrl/api/indexes/my'),
-      headers: _headers,
+      headers: headers,
     );
 
     if (response.statusCode == 200) {
@@ -230,9 +253,10 @@ class ApiService {
 
   // User
   static Future<User> getCurrentUser() async {
+    final headers = await _getHeaders();
     final response = await http.get(
       Uri.parse('$baseUrl/api/user/me'),
-      headers: _headers,
+      headers: headers,
     );
 
     if (response.statusCode == 200) {
@@ -244,9 +268,10 @@ class ApiService {
 
   // Tokens
   static Future<List<Token>> getAvailableTokens() async {
+    final headers = await _getHeaders();
     final response = await http.get(
       Uri.parse('$baseUrl/api/tokens'),
-      headers: _headers,
+      headers: headers,
     );
 
     if (response.statusCode == 200) {

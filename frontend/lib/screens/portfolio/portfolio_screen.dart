@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../models/index_model.dart';
 import '../../models/user_model.dart';
+import '../../services/api_service.dart';
 
 class PortfolioScreen extends StatefulWidget {
   const PortfolioScreen({Key? key}) : super(key: key);
@@ -14,8 +15,10 @@ class PortfolioScreen extends StatefulWidget {
 
 class _PortfolioScreenState extends State<PortfolioScreen> {
   bool _isLoading = true;
+  bool _isRefreshing = false;
   User? _user;
   List<Investment> _investments = [];
+  double _totalPortfolioValue = 0.0;
 
   @override
   void initState() {
@@ -28,14 +31,73 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       _isLoading = true;
     });
 
-    // TODO: Replace with actual API call
-    await Future.delayed(const Duration(seconds: 1));
+    try {
+      final portfolioData = await ApiService.getPortfolio();
+      
+      setState(() {
+        _totalPortfolioValue = portfolioData['totalValue']?.toDouble() ?? 0.0;
+        // You can also parse tokens if needed
+        // final tokens = portfolioData['tokens'] as List;
+        _user = _getMockUser(); // Keep mock user for now
+        _investments = _getMockInvestments(); // Keep mock investments for now
+        _isLoading = false;
+      });
+    } catch (e) {
+      print('Error loading portfolio: $e');
+      setState(() {
+        _user = _getMockUser();
+        _investments = _getMockInvestments();
+        _isLoading = false;
+      });
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to load portfolio: ${e.toString()}'),
+            backgroundColor: AppTheme.errorColor,
+          ),
+        );
+      }
+    }
+  }
 
+  Future<void> _refreshPortfolio() async {
     setState(() {
-      _user = _getMockUser();
-      _investments = _getMockInvestments();
-      _isLoading = false;
+      _isRefreshing = true;
     });
+
+    try {
+      final portfolioData = await ApiService.getPortfolio();
+      
+      setState(() {
+        _totalPortfolioValue = portfolioData['totalValue']?.toDouble() ?? 0.0;
+        _isRefreshing = false;
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Portfolio updated!'),
+            backgroundColor: AppTheme.successColor,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      print('Error refreshing portfolio: $e');
+      setState(() {
+        _isRefreshing = false;
+      });
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to refresh: ${e.toString()}'),
+            backgroundColor: AppTheme.errorColor,
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -80,6 +142,17 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       ),
       actions: [
         IconButton(
+          icon: _isRefreshing
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.refresh),
+          onPressed: _isRefreshing ? null : _refreshPortfolio,
+          tooltip: 'Refresh portfolio value',
+        ),
+        IconButton(
           icon: const Icon(Icons.history),
           onPressed: () {
             // TODO: View transaction history
@@ -92,7 +165,10 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
   Widget _buildPortfolioSummary() {
     if (_user == null) return const SizedBox.shrink();
 
-    final roi = _user!.portfolioROI;
+    // Use actual portfolio value from API, fallback to mock data
+    final portfolioValue = _totalPortfolioValue > 0 ? _totalPortfolioValue : _user!.portfolioValue;
+    final totalInvested = _user!.totalInvested;
+    final roi = totalInvested > 0 ? ((portfolioValue - totalInvested) / totalInvested) * 100 : 0.0;
     final isPositive = roi >= 0;
 
     return Padding(
@@ -111,15 +187,40 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Total Portfolio Value',
-                  style: AppTheme.bodyMedium.copyWith(
-                    color: Colors.white.withOpacity(0.9),
-                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Total Portfolio Value',
+                      style: AppTheme.bodyMedium.copyWith(
+                        color: Colors.white.withOpacity(0.9),
+                      ),
+                    ),
+                    IconButton(
+                      icon: _isRefreshing
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.refresh,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                      onPressed: _isRefreshing ? null : _refreshPortfolio,
+                      tooltip: 'Refresh portfolio value',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: AppTheme.spacingM),
+                // const SizedBox(height: AppTheme.spacingXS),
                 Text(
-                  _formatCurrency(_user!.portfolioValue),
+                  _formatCurrency(portfolioValue),
                   style: AppTheme.headingLarge.copyWith(
                     color: Colors.white,
                     fontSize: 36,
@@ -135,7 +236,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      '${isPositive ? '+' : ''}${roi.toStringAsFixed(2)}% (${_formatCurrency(_user!.portfolioValue - _user!.totalInvested)})',
+                      '${isPositive ? '+' : ''}${roi.toStringAsFixed(2)}% (${_formatCurrency(portfolioValue - totalInvested)})',
                       style: AppTheme.bodyLarge.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w600,
