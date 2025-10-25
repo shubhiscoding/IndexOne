@@ -1,70 +1,120 @@
-import 'package:flutter/material.dart';
-import 'package:webview_flutter/webview_flutter.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:privy_flutter/privy_flutter.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class PrivyService {
-  static const String _privyAppId = 'YOUR_PRIVY_APP_ID'; // TODO: Replace with actual Privy App ID
-  static const String _baseUrl = 'https://auth.privy.io';
+  static late Privy _privy;
   static const _storage = FlutterSecureStorage();
   
   static const String _tokenKey = 'privy_auth_token';
   static const String _userKey = 'privy_user_data';
+  static const String _backendUrl = 'http://localhost:3000'; // TODO: Replace with production URL
 
-  /// Launch Privy authentication flow
-  static Future<Map<String, dynamic>?> login(BuildContext context) async {
+  /// Initialize Privy
+  static void initialize() {
+    final privyConfig = PrivyConfig(
+      appId: "cmh4sd1ig049wjp0cahagk1gy",
+      appClientId: "client-WY6SHr4YoFjAzn6cAXFZX9HVfmiMg9xG8tgeJSJZ5ewbb",
+      logLevel: PrivyLogLevel.verbose,
+    );
+
+    _privy = Privy.init(config: privyConfig);
+  }
+
+  /// Get Privy instance
+  static Privy get instance => _privy;
+
+  /// Send OTP to email
+  static Future<dynamic> sendEmailCode(String email) async {
+    return await _privy.email.sendCode(email);
+  }
+
+  /// Verify email OTP and login
+  static Future<dynamic> verifyEmailCode({
+    required String email,
+    required String code,
+  }) async {
+    return await _privy.email.loginWithCode(
+      email: email,
+      code: code,
+    );
+  }
+
+  /// Login with Twitter (OAuth)
+  /// TODO: Implement Twitter login
+  /// Example:
+  /// ```dart
+  /// final result = await _privy.oAuth.login(
+  ///   provider: OAuthProvider.twitter,
+  ///   appUrlScheme: 'indexone', // Configure this in your app
+  /// );
+  /// ```
+  static Future<dynamic> loginWithTwitter() async {
+    // TODO: Implement Twitter OAuth login
+    throw UnimplementedError('Twitter login not yet implemented');
+  }
+
+  /// Get access token from authenticated user
+  static Future<String?> getAccessToken() async {
     try {
-      // Launch Privy login in WebView
-      final result = await Navigator.push<String>(
-        context,
-        MaterialPageRoute(
-          builder: (context) => _PrivyLoginWebView(appId: _privyAppId),
-          fullscreenDialog: true,
-        ),
-      );
-
-      if (result == null) {
-        return null; // User cancelled
+      final user = await _privy.getUser();
+      if (user != null) {
+        final tokenResult = await user.getAccessToken();
+        return tokenResult.toString();
       }
-
-      // Parse the auth token from result
-      final authToken = result;
-
-      // Send token to backend for verification and user creation
-      final backendResponse = await _sendTokenToBackend(authToken);
-
-      if (backendResponse != null) {
-        // Store token and user data
-        await _storage.write(key: _tokenKey, value: authToken);
-        await _storage.write(key: _userKey, value: jsonEncode(backendResponse['user']));
-        
-        return backendResponse;
-      }
-
       return null;
     } catch (e) {
-      print('Privy login error: $e');
+      print('Error getting access token: $e');
       return null;
     }
   }
 
-  /// Send Privy token to backend for verification
-  static Future<Map<String, dynamic>?> _sendTokenToBackend(String authToken) async {
+  /// Send auth token to backend for verification and user creation
+  static Future<Map<String, dynamic>?> authenticateWithBackend(String authToken) async {
     try {
       final response = await http.post(
-        Uri.parse('http://localhost:3000/api/auth/privy-login'), // TODO: Replace with production URL
+        Uri.parse('$_backendUrl/api/auth/privy-login'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'authToken': authToken}),
       );
 
       if (response.statusCode == 200) {
-        return jsonDecode(response.body);
+        final data = jsonDecode(response.body);
+        
+        // Store token and user data locally
+        await _storage.write(key: _tokenKey, value: authToken);
+        await _storage.write(key: _userKey, value: jsonEncode(data['user']));
+        
+        return data;
+      } else {
+        print('Backend authentication failed: ${response.statusCode}');
+        print('Response: ${response.body}');
+        return null;
       }
-
-      return null;
     } catch (e) {
       print('Backend auth error: $e');
+      return null;
+    }
+  }
+
+  /// Check current authentication state
+  static Future<bool> checkAuthState() async {
+    try {
+      final authState = await _privy.getAuthState();
+      return authState is Authenticated;
+    } catch (e) {
+      print('Error checking auth state: $e');
+      return false;
+    }
+  }
+
+  /// Get current Privy user
+  static Future<PrivyUser?> getCurrentUser() async {
+    try {
+      return await _privy.getUser();
+    } catch (e) {
+      print('Error getting current user: $e');
       return null;
     }
   }
@@ -91,124 +141,12 @@ class PrivyService {
 
   /// Logout user
   static Future<void> logout() async {
-    await _storage.delete(key: _tokenKey);
-    await _storage.delete(key: _userKey);
-  }
-}
-
-/// WebView for Privy authentication
-class _PrivyLoginWebView extends StatefulWidget {
-  final String appId;
-
-  const _PrivyLoginWebView({required this.appId});
-
-  @override
-  State<_PrivyLoginWebView> createState() => _PrivyLoginWebViewState();
-}
-
-class _PrivyLoginWebViewState extends State<_PrivyLoginWebView> {
-  late final WebViewController _controller;
-  bool _isLoading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _initializeWebView();
-  }
-
-  void _initializeWebView() {
-    _controller = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setNavigationDelegate(
-        NavigationDelegate(
-          onPageStarted: (url) {
-            setState(() {
-              _isLoading = true;
-            });
-          },
-          onPageFinished: (url) {
-            setState(() {
-              _isLoading = false;
-            });
-            
-            // Check if authentication is complete
-            _checkAuthCompletion();
-          },
-          onNavigationRequest: (request) {
-            // Intercept callback URLs
-            if (request.url.contains('privy-callback')) {
-              _handleCallback(request.url);
-              return NavigationDecision.prevent;
-            }
-            return NavigationDecision.navigate;
-          },
-        ),
-      )
-      ..addJavaScriptChannel(
-        'PrivyAuth',
-        onMessageReceived: (message) {
-          // Handle auth token from JavaScript
-          Navigator.pop(context, message.message);
-        },
-      )
-      ..loadRequest(
-        Uri.parse('$_baseUrl/login?app_id=${widget.appId}'),
-      );
-  }
-
-  void _checkAuthCompletion() async {
-    // Inject JavaScript to check for auth token
-    final token = await _controller.runJavaScriptReturningResult(
-      '''
-      (function() {
-        try {
-          const token = localStorage.getItem('privy:token');
-          if (token) {
-            return token;
-          }
-          return null;
-        } catch (e) {
-          return null;
-        }
-      })();
-      '''
-    );
-
-    if (token != null && token.toString() != 'null') {
-      final cleanToken = token.toString().replaceAll('"', '');
-      Navigator.pop(context, cleanToken);
+    try {
+      await _privy.logout();
+      await _storage.delete(key: _tokenKey);
+      await _storage.delete(key: _userKey);
+    } catch (e) {
+      print('Logout error: $e');
     }
-  }
-
-  void _handleCallback(String url) {
-    // Parse token from callback URL
-    final uri = Uri.parse(url);
-    final token = uri.queryParameters['token'];
-    
-    if (token != null) {
-      Navigator.pop(context, token);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Sign In with Privy'),
-        leading: IconButton(
-          icon: const Icon(Icons.close),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
-      body: Stack(
-        children: [
-          WebViewWidget(controller: _controller),
-          if (_isLoading)
-            const Center(
-              child: CircularProgressIndicator(),
-            ),
-        ],
-      ),
-    );
   }
 }

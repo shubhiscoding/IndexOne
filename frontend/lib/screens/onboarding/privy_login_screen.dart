@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import '../../config/theme.dart';
 import '../../services/privy_service.dart';
 import '../../widgets/common/custom_button.dart';
+import 'otp_verification_screen.dart';
 
 class PrivyLoginScreen extends StatefulWidget {
   const PrivyLoginScreen({Key? key}) : super(key: key);
@@ -12,7 +12,15 @@ class PrivyLoginScreen extends StatefulWidget {
 }
 
 class _PrivyLoginScreenState extends State<PrivyLoginScreen> {
+  final _emailController = TextEditingController();
   bool _isLoading = false;
+  String? _errorMessage;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -82,12 +90,56 @@ class _PrivyLoginScreenState extends State<PrivyLoginScreen> {
               
               const Spacer(),
               
-              // Login Button
+              // Email Input
+              TextField(
+                controller: _emailController,
+                decoration: InputDecoration(
+                  labelText: 'Email Address',
+                  hintText: 'Enter your email',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  prefixIcon: const Icon(Icons.email_outlined),
+                  errorText: _errorMessage,
+                ),
+                keyboardType: TextInputType.emailAddress,
+                enabled: !_isLoading,
+              ),
+              const SizedBox(height: AppTheme.spacingL),
+              
+              // Send OTP Button
               CustomButton(
-                text: 'Sign In with Privy',
-                onPressed: _handlePrivyLogin,
+                text: 'Send OTP',
+                onPressed: _handleSendOtp,
                 isLoading: _isLoading,
-                icon: Icons.login,
+                icon: Icons.send,
+              ),
+              const SizedBox(height: AppTheme.spacingL),
+              
+              // Divider
+              Row(
+                children: const [
+                  Expanded(child: Divider()),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: AppTheme.spacingM),
+                    child: Text('OR'),
+                  ),
+                  Expanded(child: Divider()),
+                ],
+              ),
+              const SizedBox(height: AppTheme.spacingL),
+              
+              // Twitter Login Button (TODO)
+              OutlinedButton.icon(
+                onPressed: null, // TODO: Implement Twitter login
+                icon: const Icon(Icons.close), // TODO: Use Twitter icon
+                label: const Text('Continue with X (Twitter)'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
               ),
               const SizedBox(height: AppTheme.spacingM),
               
@@ -147,34 +199,54 @@ class _PrivyLoginScreenState extends State<PrivyLoginScreen> {
     );
   }
 
-  Future<void> _handlePrivyLogin() async {
+  Future<void> _handleSendOtp() async {
+    final email = _emailController.text.trim();
+
+    // Validate email
+    if (email.isEmpty || !email.contains('@')) {
+      setState(() {
+        _errorMessage = 'Please enter a valid email address';
+      });
+      return;
+    }
+
     setState(() {
       _isLoading = true;
+      _errorMessage = null;
     });
 
     try {
-      final result = await PrivyService.login(context);
+      // Send OTP via Privy
+      final result = await PrivyService.sendEmailCode(email);
 
-      if (result != null && mounted) {
-        // Successfully authenticated
-        context.go('/home');
-      } else if (mounted) {
-        // Login cancelled or failed
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Login cancelled or failed. Please try again.'),
-            backgroundColor: AppTheme.errorColor,
-          ),
-        );
-      }
+      if (!mounted) return;
+
+      // Handle result using fold pattern
+      result.fold(
+        onSuccess: (_) {
+          if (mounted) {
+            // Navigate to OTP verification screen
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => OtpVerificationScreen(email: email),
+              ),
+            );
+          }
+        },
+        onFailure: (error) {
+          if (mounted) {
+            setState(() {
+              _errorMessage = error.message ?? 'Failed to send OTP. Please try again.';
+            });
+          }
+        },
+      );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: ${e.toString()}'),
-            backgroundColor: AppTheme.errorColor,
-          ),
-        );
+        setState(() {
+          _errorMessage = 'Error: ${e.toString()}';
+        });
       }
     } finally {
       if (mounted) {
@@ -184,4 +256,57 @@ class _PrivyLoginScreenState extends State<PrivyLoginScreen> {
       }
     }
   }
+
+  // TODO: Implement Twitter login
+  // Future<void> _handleTwitterLogin() async {
+  //   setState(() {
+  //     _isLoading = true;
+  //     _errorMessage = null;
+  //   });
+  //
+  //   try {
+  //     final result = await PrivyService.loginWithTwitter();
+  //
+  //     if (!mounted) return;
+  //
+  //     result.fold(
+  //       onSuccess: (user) async {
+  //         // Get access token
+  //         final token = await PrivyService.getAccessToken();
+  //
+  //         if (token != null) {
+  //           // Send token to backend
+  //           final backendResponse = await PrivyService.authenticateWithBackend(token);
+  //
+  //           if (backendResponse != null && mounted) {
+  //             context.go('/home');
+  //           } else if (mounted) {
+  //             setState(() {
+  //               _errorMessage = 'Failed to authenticate with backend';
+  //             });
+  //           }
+  //         }
+  //       },
+  //       onFailure: (error) {
+  //         if (mounted) {
+  //           setState(() {
+  //             _errorMessage = error.message ?? 'Twitter login failed';
+  //           });
+  //         }
+  //       },
+  //     );
+  //   } catch (e) {
+  //     if (mounted) {
+  //       setState(() {
+  //         _errorMessage = 'Error: ${e.toString()}';
+  //       });
+  //     }
+  //   } finally {
+  //     if (mounted) {
+  //       setState(() {
+  //         _isLoading = false;
+  //       });
+  //     }
+  //   }
+  // }
 }
