@@ -23,6 +23,7 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
   List<JupiterToken> _searchResults = [];
   bool _isSearching = false;
   bool _isLoading = false;
+  bool _isPublic = false;
   Timer? _debounce;
 
   @override
@@ -675,6 +676,57 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
               });
             },
           ),
+          const SizedBox(height: AppTheme.spacingL),
+          
+          // Make Index Public Toggle
+          Container(
+            padding: const EdgeInsets.all(AppTheme.spacingM),
+            decoration: BoxDecoration(
+              color: AppTheme.cardColor,
+              borderRadius: BorderRadius.circular(AppTheme.radiusM),
+              boxShadow: AppTheme.cardShadow,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Text(
+                        'Make Index Public',
+                        style: AppTheme.bodyLarge.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      GestureDetector(
+                        onTap: _showPublicIndexInfo,
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: AppTheme.primaryColor.withOpacity(0.1),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.help_outline,
+                            size: 18,
+                            color: AppTheme.primaryColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Switch(
+                  value: _isPublic,
+                  onChanged: (value) {
+                    setState(() {
+                      _isPublic = value;
+                    });
+                  },
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: AppTheme.spacingM),
           Container(
             padding: const EdgeInsets.all(AppTheme.spacingM),
@@ -700,6 +752,78 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showPublicIndexInfo() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radiusL),
+        ),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppTheme.primaryColor.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.public,
+                color: AppTheme.primaryColor,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Text('Public Index'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'If you make your index public, others will be able to invest in your strategy.',
+              style: AppTheme.bodyMedium,
+            ),
+            const SizedBox(height: AppTheme.spacingM),
+            Container(
+              padding: const EdgeInsets.all(AppTheme.spacingM),
+              decoration: BoxDecoration(
+                color: AppTheme.successColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(AppTheme.radiusM),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.monetization_on,
+                    color: AppTheme.successColor,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Earn 1% commission on each investment made in your index',
+                      style: AppTheme.bodyMedium.copyWith(
+                        color: AppTheme.successColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Got it'),
           ),
         ],
       ),
@@ -766,12 +890,22 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
 
   String? _validateAllocations() {
     if (_selectedTokens.isEmpty) {
+      setState(() {
+        _isSearching = false;
+        _searchResults = [];
+        _searchController.text = '';
+      });
       return 'Please select at least one token';
     }
 
     // Check for zero allocations
     final hasZeroAllocation = _selectedTokens.any((token) => token.allocation <= 0);
     if (hasZeroAllocation) {
+      setState(() {
+        _isSearching = false;
+        _searchResults = [];
+        _searchController.text = '';
+      });
       return 'All tokens must have an allocation greater than 0%';
     }
 
@@ -782,8 +916,18 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
     );
 
     if (totalAllocation < 100) {
+      setState(() {
+        _isSearching = false;
+        _searchResults = [];
+        _searchController.text = '';
+      });
       return 'Total allocation is ${totalAllocation.toStringAsFixed(1)}%. Must equal 100%';
     } else if (totalAllocation > 100) {
+      setState(() {
+        _isSearching = false;
+        _searchResults = [];
+        _searchController.text = '';
+      });
       return 'Total allocation is ${totalAllocation.toStringAsFixed(1)}%. Must equal 100%';
     }
 
@@ -816,19 +960,49 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
         _isLoading = true;
       });
 
-      // TODO: Implement actual index creation and investment
-      // 1. Call backend API to create index with allocations
-      // 2. Execute investment transaction
-      // 3. Navigate to portfolio
+      try {
+        // Prepare tokens data
+        final tokens = _selectedTokens.map((selected) => {
+          'mintAddress': selected.token.id,
+          'symbol': selected.token.symbol,
+          'name': selected.token.name,
+          'allocation': selected.allocation,
+        }).toList();
 
-      await Future.delayed(const Duration(seconds: 2));
+        // Parse investment amount
+        final investmentAmount = double.parse(_investmentController.text);
 
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-        
-        _showSuccessDialog();
+        // Call API to create investment
+        await ApiService.createInvestment(
+          indexName: _nameController.text.trim(),
+          tokens: tokens,
+          investmentAmount: investmentAmount,
+          isPublic: _isPublic,
+        );
+
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+          });
+          
+          _showSuccessDialog();
+        }
+      } catch (e) {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+          });
+          
+          // Show error message
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Index not created: ${e.toString().replaceAll('Exception: ', '')}'),
+              backgroundColor: AppTheme.errorColor,
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 5),
+            ),
+          );
+        }
       }
     }
   }

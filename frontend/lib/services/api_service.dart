@@ -297,4 +297,34 @@ class ApiService {
       throw Exception('Failed to search tokens: ${response.body}');
     }
   }
+
+  // Create Investment
+  static Future<Map<String, dynamic>> createInvestment({
+    required String indexName,
+    required List<Map<String, dynamic>> tokens,
+    required double investmentAmount,
+    required bool isPublic,
+  }) async {
+    final headers = await _getHeaders();
+    final response = await http.post(
+      Uri.parse('$baseUrl/api/investments'),
+      headers: headers,
+      body: jsonEncode({
+        'index': {
+          'name': indexName,
+          'tokens': tokens,
+          'investmentAmount': investmentAmount,
+          'isPublic': isPublic,
+        },
+      }),
+    );
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final data = jsonDecode(response.body);
+      return data;
+    } else {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['error']?['message'] ?? 'Failed to create investment');
+    }
+  }
 }

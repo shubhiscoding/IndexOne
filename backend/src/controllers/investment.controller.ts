@@ -6,8 +6,12 @@ export class InvestmentController {
    * POST /api/investments
    * Create a new investment (execute trades via DFlow)
    */
-  async createInvestment(_req: AuthRequest, res: Response): Promise<void> {
+  async createInvestment(req: AuthRequest, res: Response): Promise<void> {
     // TODO: Implement with Prisma + DFlow + Jupiter
+    const { user } = req;
+    const { index } = req.body; 
+    console.log(index);
+    console.log(user);
     res.status(501).json({ error: { code: 'NOT_IMPLEMENTED', message: 'createInvestment not implemented yet' } });
     return;
   }

@@ -5,6 +5,7 @@ import '../../config/theme.dart';
 import '../../models/index_model.dart';
 import '../../models/user_model.dart';
 import '../../services/api_service.dart';
+import '../../services/privy_service.dart';
 
 class PortfolioScreen extends StatefulWidget {
   const PortfolioScreen({Key? key}) : super(key: key);
@@ -32,13 +33,43 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
     });
 
     try {
+      // Get user data from stored session (from backend)
+      final userData = await PrivyService.getUserData();
+      
+      // Get portfolio data from backend
       final portfolioData = await ApiService.getPortfolio();
       
       setState(() {
         _totalPortfolioValue = portfolioData['totalValue']?.toDouble() ?? 0.0;
-        // You can also parse tokens if needed
-        // final tokens = portfolioData['tokens'] as List;
-        _user = _getMockUser(); // Keep mock user for now
+        
+        // Create user from stored backend data
+        if (userData != null) {
+          _user = User(
+            id: userData['id'] ?? 'unknown',
+            email: userData['email'] ?? 'user@example.com',
+            name: userData['name'] ?? 'User',
+            walletAddress: userData['walletAddress'] ?? '',
+            createdAt: userData['createdAt'] != null 
+                ? DateTime.parse(userData['createdAt']) 
+                : DateTime.now(),
+            totalInvested: userData['totalInvested']?.toDouble() ?? 0.0,
+            portfolioValue: _totalPortfolioValue,
+            totalCommissionsEarned: userData['totalCommissionsEarned']?.toDouble() ?? 0.0,
+          );
+        } else {
+          // Fallback to default user
+          _user = User(
+            id: 'unknown',
+            email: 'user@example.com',
+            name: 'User',
+            walletAddress: '',
+            createdAt: DateTime.now(),
+            totalInvested: 0.0,
+            portfolioValue: _totalPortfolioValue,
+            totalCommissionsEarned: 0.0,
+          );
+        }
+        
         _investments = _getMockInvestments(); // Keep mock investments for now
         _isLoading = false;
       });
