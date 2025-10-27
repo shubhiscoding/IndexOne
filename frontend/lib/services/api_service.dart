@@ -234,7 +234,7 @@ class ApiService {
   static Future<Map<String, dynamic>> getPortfolio() async {
     final headers = await _getHeaders();
     final response = await http.get(
-      Uri.parse('$baseUrl/api/dashboard/portfolio'),
+      Uri.parse('$baseUrl${AppConfig.userPortfolioEndpoint}'),
       headers: headers,
     );
 
@@ -245,6 +245,19 @@ class ApiService {
     }
   }
 
+  static Future<double> getUSDCBalance() async {
+    final headers = await _getHeaders();
+    final response = await http.get(
+      Uri.parse('$baseUrl${AppConfig.userUSDCBalanceEndpoint}'),
+      headers: headers,
+    );
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    } else {
+      throw Exception('Failed to load USDC balance: ${response.body}');
+    }
+  }
 
   // User
   static Future<User> getCurrentUser() async {

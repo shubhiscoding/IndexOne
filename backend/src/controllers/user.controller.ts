@@ -1,6 +1,8 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middleware/auth.middleware';
 import prisma from '../config/prisma';
+import { MiniUser } from '../models/miniUser';
+import { searchWalletAssets } from '../lib/helius';
 
 export class UserController {
   /**
@@ -37,6 +39,61 @@ export class UserController {
       res.status(500).json({ error: { code: 'FETCH_FAILED', message: error.message } });
       return;
     }
+  }
+
+
+  // Portfolio endpoint - fetches fresh data from Helius
+  async getPortfolio(req: AuthRequest, res: Response) {
+    // try {
+      const userReq = req.user as MiniUser;
+      // const userId = userReq.id;
+      const walletAddress = userReq.walletAddress;
+      const HELIUS_API_KEY = process.env.HELIUS_API_KEY;
+
+      if(!walletAddress || !HELIUS_API_KEY){
+        res.status(400).json({ error: { code: 'BAD_REQUEST', message: 'Missing wallet address or API key' } });
+        return;
+      }
+
+
+    const { fungibleTokens } = await searchWalletAssets(walletAddress);
+    const totalValue = fungibleTokens.reduce((sum, token) => sum + token.token_info.price_info.total_price, 0);
+
+    res.json({
+      tokens: fungibleTokens,
+      totalValue,
+    });
+    return;
+  }
+
+  // USDC Balance endpoint - fetches fresh data from Helius
+  async getUSDCBalance(req: AuthRequest, res: Response) {
+    // try {
+      const userReq = req.user as MiniUser;
+      // const userId = userReq.id;
+      const walletAddress = userReq.walletAddress;
+      const HELIUS_API_KEY = process.env.HELIUS_API_KEY;
+
+      if(!walletAddress || !HELIUS_API_KEY){
+        res.status(400).json({ error: { code: 'BAD_REQUEST', message: 'Missing wallet address or API key' } });
+        return;
+      }
+
+
+    const { fungibleTokens } = await searchWalletAssets(walletAddress);
+    const usdcBalance = fungibleTokens.find(token => token.id === "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+
+    if(!usdcBalance){
+      res.json({
+        usdcBalance: 0,
+      });
+      return;
+    }
+
+    res.json({
+      usdcBalance: usdcBalance.token_info.balance / 10**6,
+    });
+    return;
   }
 
   /**

@@ -8,5 +8,7 @@ const userController = new UserController();
 // All user routes require authentication
 router.get('/me', authenticatePrivy, userController.getCurrentUser);
 router.put('/me', authenticatePrivy, userController.updateUser);
+router.get('/portfolio', authenticatePrivy, userController.getPortfolio);
+router.get('/usdc', authenticatePrivy, userController.getUSDCBalance);
 
 export default router;
