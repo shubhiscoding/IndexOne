@@ -11,7 +11,11 @@ class AppConfig {
   static const String authEndpoint = '/api/auth/privy-login';
   static const String verifyEndpoint = '/api/auth/verify';
   static const String logoutEndpoint = '/api/auth/logout';
-  
+  static const String createIndexEndpoint = '/api/indexes';
+  static const String updateIndexEndpoint = '/api/indexes/:id';
+  static const String getIndexesEndpoint = '/api/indexes';
+  static const String getIndexDetailEndpoint = '/api/indexes/:id';
+  static const String getMyIndexesEndpoint = '/api/indexes/my/all';
   // Storage Keys
   static const String tokenKey = 'privy_auth_token';
   static const String userKey = 'privy_user_data';

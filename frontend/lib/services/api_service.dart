@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/index_model.dart';
-import '../models/token_model.dart';
 import '../models/user_model.dart';
 import '../config/app_config.dart';
 import 'privy_service.dart';
@@ -96,7 +95,7 @@ class ApiService {
   static Future<IndexDetail> getIndexDetail(String indexId) async {
     final headers = await _getHeaders();
     final response = await http.get(
-      Uri.parse('$baseUrl/api/indexes/$indexId'),
+      Uri.parse('$baseUrl${AppConfig.getIndexDetailEndpoint.replaceAll(':id', indexId)}'),
       headers: headers,
     );
 
@@ -107,66 +106,76 @@ class ApiService {
     }
   }
 
-  static Future<CryptoIndex> createIndex({
-    required String name,
-    required List<TokenAllocation> allocations,
-    required bool isPublished,
+  // Create Index (with initial investment)
+  static Future<Map<String, dynamic>> createIndex({
+    required String indexName,
+    required List<Map<String, dynamic>> tokens,
+    required double investmentAmount,
+    required bool isPublic,
   }) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('$baseUrl/api/indexes'),
+      Uri.parse('$baseUrl${AppConfig.createIndexEndpoint}'),
       headers: headers,
       body: jsonEncode({
-        'name': name,
-        'allocations': allocations.map((a) => a.toJson()).toList(),
-        'is_published': isPublished,
+        'index': {
+          'name': indexName,
+          'tokens': tokens,
+          'investmentAmount': investmentAmount,
+          'isPublic': isPublic,
+        },
       }),
     );
 
-    if (response.statusCode == 201) {
-      return CryptoIndex.fromJson(jsonDecode(response.body));
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final data = jsonDecode(response.body);
+      return data;
     } else {
-      throw Exception('Failed to create index: ${response.body}');
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['error']?['message'] ?? 'Failed to create index');
     }
   }
 
-  static Future<CryptoIndex> updateIndex({
+  static Future<Map<String, dynamic>> updateIndex({
     required String indexId,
-    String? name,
-    List<TokenAllocation>? allocations,
-    bool? isPublished,
+    required bool isPublic,
+    required double totalInvested,
   }) async {
-    final body = <String, dynamic>{};
-    if (name != null) body['name'] = name;
-    if (allocations != null) {
-      body['allocations'] = allocations.map((a) => a.toJson()).toList();
-    }
-    if (isPublished != null) body['is_published'] = isPublished;
-
     final headers = await _getHeaders();
     final response = await http.put(
-      Uri.parse('$baseUrl/api/indexes/$indexId'),
+      Uri.parse('$baseUrl${AppConfig.updateIndexEndpoint.replaceAll(':id', indexId)}'),
       headers: headers,
-      body: jsonEncode(body),
+      body: jsonEncode({
+        'index': {
+          'id': indexId,
+          'isPublic': isPublic,
+          'totalInvested': totalInvested,
+        },
+      }),
     );
 
     if (response.statusCode == 200) {
-      return CryptoIndex.fromJson(jsonDecode(response.body));
+      final data = jsonDecode(response.body);
+      return data;
     } else {
-      throw Exception('Failed to update index: ${response.body}');
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['error']?['message'] ?? 'Failed to update index');
     }
   }
 
-  static Future<void> publishIndex(String indexId, bool publish) async {
+  // Get user's created indexes
+  static Future<List<dynamic>> getMyIndexes() async {
     final headers = await _getHeaders();
-    final response = await http.post(
-      Uri.parse('$baseUrl/api/indexes/$indexId/publish'),
+    final response = await http.get(
+      Uri.parse('$baseUrl${AppConfig.getMyIndexesEndpoint}'),
       headers: headers,
-      body: jsonEncode({'is_published': publish}),
     );
 
-    if (response.statusCode != 200) {
-      throw Exception('Failed to publish/unpublish index: ${response.body}');
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      return data['indexes'] ?? [];
+    } else {
+      throw Exception('Failed to load my indexes: ${response.body}');
     }
   }
 
@@ -236,20 +245,6 @@ class ApiService {
     }
   }
 
-  static Future<List<CryptoIndex>> getMyIndexes() async {
-    final headers = await _getHeaders();
-    final response = await http.get(
-      Uri.parse('$baseUrl/api/indexes/my'),
-      headers: headers,
-    );
-
-    if (response.statusCode == 200) {
-      final List<dynamic> data = jsonDecode(response.body);
-      return data.map((json) => CryptoIndex.fromJson(json)).toList();
-    } else {
-      throw Exception('Failed to load my indexes: ${response.body}');
-    }
-  }
 
   // User
   static Future<User> getCurrentUser() async {
@@ -266,21 +261,6 @@ class ApiService {
     }
   }
 
-  // Tokens
-  static Future<List<Token>> getAvailableTokens() async {
-    final headers = await _getHeaders();
-    final response = await http.get(
-      Uri.parse('$baseUrl/api/tokens'),
-      headers: headers,
-    );
-
-    if (response.statusCode == 200) {
-      final List<dynamic> data = jsonDecode(response.body);
-      return data.map((json) => Token.fromJson(json)).toList();
-    } else {
-      throw Exception('Failed to load tokens: ${response.body}');
-    }
-  }
 
   // Jupiter Token Search
   static Future<List<dynamic>> searchJupiterTokens(String query) async {

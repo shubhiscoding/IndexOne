@@ -972,8 +972,8 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
         // Parse investment amount
         final investmentAmount = double.parse(_investmentController.text);
 
-        // Call API to create investment
-        await ApiService.createInvestment(
+        // Call API to create index (with initial investment)
+        await ApiService.createIndex(
           indexName: _nameController.text.trim(),
           tokens: tokens,
           investmentAmount: investmentAmount,

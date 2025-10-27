@@ -23,7 +23,8 @@ type HeliusMethod =
   | 'getTokenAccounts'
   | 'getAccountInfo'
   | 'getMultipleAccounts'
-  | 'getTokenLargestAccounts';
+  | 'getTokenLargestAccounts'
+  | 'getRecentBlockhash';
 
 
 const fetchHelius = async (method: HeliusMethod, params: any) => {
@@ -390,4 +391,8 @@ async function getMultipleAccountsInfoHelius(addresses: string[]) {
     addresses,
     { encoding: 'jsonParsed' },
   ]);
+}
+
+export async function getRecentBlockhash(){
+  return await fetchHelius('getRecentBlockhash', []) as { result: { value: { blockhash: string } } };
 }

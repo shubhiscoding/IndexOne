@@ -12,7 +12,6 @@ router.get('/:id', optionalAuth, indexController.getIndexDetail);
 // Protected routes (require authentication)
 router.post('/', authenticatePrivy, indexController.createIndex);
 router.put('/:id', authenticatePrivy, indexController.updateIndex);
-router.post('/:id/publish', authenticatePrivy, indexController.publishIndex);
 router.get('/my/all', authenticatePrivy, indexController.getMyIndexes);
 
 export default router;

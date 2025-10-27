@@ -3,7 +3,7 @@ import { AuthRequest } from '../middleware/auth.middleware';
 import { PrivyClient } from '@privy-io/server-auth';
 import prisma from '../config/prisma';
 
-const privy = new PrivyClient(
+export const privy = new PrivyClient(
   process.env.PRIVY_APP_ID || '',
   process.env.PRIVY_APP_SECRET || ''
 );
