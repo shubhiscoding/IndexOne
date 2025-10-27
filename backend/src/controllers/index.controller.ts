@@ -77,6 +77,46 @@ export class IndexController {
       res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Insufficient balance' } });
       return;
     }
+
+    // Check if investment involves buying SOL and validate gas availability
+    const SOL_MINT = "So11111111111111111111111111111111111111112";
+    const solToken = tokens.find(t => t.mintAddress === SOL_MINT);
+    
+    if (solToken) {
+      
+      // Get total SOL in wallet
+      let totalSolInWallet = 0;
+      for (const token of fungibleTokens) {
+        if(token.id === SOL_MINT){
+          totalSolInWallet = token.token_info.balance / 10**9; // SOL has 9 decimals
+        }
+      }
+      
+      // Get total SOL purchased through previous investments
+      const previousInvestments = await prisma.investment.findMany({
+        where: { userId: user.id },
+        select: { solPurchased: true },
+      });
+      
+      const totalSolPurchased = previousInvestments.reduce(
+        (sum, inv) => sum + Number(inv.solPurchased),
+        0
+      );
+      
+      // Calculate available gas SOL
+      const availableGasSol = totalSolInWallet - totalSolPurchased;
+      
+      // Check if there's enough SOL reserved for gas
+      if (availableGasSol <= 0) {
+        res.status(400).json({ 
+          error: { 
+            code: 'INSUFFICIENT_GAS', 
+            message: 'Insufficient gas. Please add some SOL to your wallet' 
+          } 
+        });
+        return;
+      }
+    }
     
     const ix: TransactionInstruction[] =[]
 
@@ -148,12 +188,16 @@ export class IndexController {
       })),
     });
 
+    // Calculate SOL purchased in this investment
+    const solPurchased = solToken ? investmentAmount * (solToken.allocation / 100) : 0;
+
     // Create investment record
     const investment = await prisma.investment.create({
       data: {
         userId: user.id,
         indexId: indexRecord.id,
         amount: investmentAmount,
+        solPurchased: solPurchased,
         transactionHash: hash,
       },
     });

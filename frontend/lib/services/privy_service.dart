@@ -137,15 +137,55 @@ class PrivyService {
   static Future<Map<String, dynamic>?> getUserData() async {
     final userJson = await _storage.read(key: AppConfig.userKey);
     if (userJson != null) {
-      return jsonDecode(userJson);
+      final user = await _privy.getUser();
+      final obj = jsonDecode(userJson);
+      obj['walletAddress'] = user?.embeddedSolanaWallets.first.address;
+      return obj;
     }
     return null;
+  }
+
+  /// Update stored user data
+  static Future<void> updateStoredUserData(Map<String, dynamic> updates) async {
+    final userJson = await _storage.read(key: AppConfig.userKey);
+    if (userJson != null) {
+      final userData = jsonDecode(userJson);
+      userData.addAll(updates);
+      await _storage.write(
+        key: AppConfig.userKey,
+        value: jsonEncode(userData),
+      );
+    }
   }
 
   /// Check if user is authenticated
   static Future<bool> isAuthenticated() async {
     final token = await getAuthToken();
     return token != null;
+  }
+
+  /// Open funding modal
+  static Future<void> fundWallet() async {
+    try {
+      // Privy's funding modal for deposits
+      // await _privy.fundWallet();
+      throw UnimplementedError('Fund wallet not yet implemented');
+    } catch (e) {
+      print('Fund wallet error: $e');
+      rethrow;
+    }
+  }
+
+  /// Export wallet for withdrawals
+  static Future<void> exportWallet(String walletAddress) async {
+    try {
+      // Privy's export wallet modal
+      // await _privy.exportWallet(walletAddress);
+      throw UnimplementedError('Export wallet not yet implemented');
+    } catch (e) {
+      print('Export wallet error: $e');
+      rethrow;
+    }
   }
 
   /// Logout user

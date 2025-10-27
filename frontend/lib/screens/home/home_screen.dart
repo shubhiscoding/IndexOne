@@ -4,6 +4,7 @@ import '../../config/theme.dart';
 import '../../models/index_model.dart';
 import '../../models/token_model.dart';
 import '../../widgets/common/index_card.dart';
+import '../../widgets/bottom_nav_bar.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({Key? key}) : super(key: key);
@@ -62,7 +63,7 @@ class _HomeScreenState extends State<HomeScreen> {
         icon: const Icon(Icons.add),
         label: const Text('Create Index'),
       ),
-      bottomNavigationBar: _buildBottomNav(),
+      bottomNavigationBar: const BottomNavBar(currentRoute: '/home'),
     );
   }
 
@@ -223,44 +224,6 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         },
       ),
-    );
-  }
-
-  Widget _buildBottomNav() {
-    return BottomNavigationBar(
-      currentIndex: 0,
-      onTap: (index) {
-        switch (index) {
-          case 0:
-            // Already on home
-            break;
-          case 1:
-            context.go('/portfolio');
-            break;
-          case 2:
-            context.go('/dashboard');
-            break;
-        }
-      },
-      selectedItemColor: AppTheme.primaryColor,
-      unselectedItemColor: AppTheme.textTertiary,
-      items: const [
-        BottomNavigationBarItem(
-          icon: Icon(Icons.explore_outlined),
-          activeIcon: Icon(Icons.explore),
-          label: 'Explore',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.pie_chart_outline),
-          activeIcon: Icon(Icons.pie_chart),
-          label: 'Portfolio',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.dashboard_outlined),
-          activeIcon: Icon(Icons.dashboard),
-          label: 'Dashboard',
-        ),
-      ],
     );
   }
 

@@ -77,6 +77,7 @@ model Investment {
   userId          String            @map("user_id")
   indexId         String            @map("index_id")
   amount          Decimal           @db.Decimal(20, 2)
+  solPurchased    Decimal           @default(0) @map("sol_purchased") @db.Decimal(20, 8)
   transactionHash String?           @map("transaction_hash")
   investedAt      DateTime          @default(now()) @map("invested_at")
 

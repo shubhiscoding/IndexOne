@@ -6,6 +6,7 @@ import '../../models/index_model.dart';
 import '../../models/token_model.dart';
 import '../../models/user_model.dart';
 import '../../widgets/common/custom_button.dart';
+import '../../widgets/bottom_nav_bar.dart';
 
 class CreatorDashboardScreen extends StatefulWidget {
   const CreatorDashboardScreen({Key? key}) : super(key: key);
@@ -71,7 +72,7 @@ class _CreatorDashboardScreenState extends State<CreatorDashboardScreen> {
         icon: const Icon(Icons.add),
         label: const Text('Create Index'),
       ),
-      bottomNavigationBar: _buildBottomNav(),
+      bottomNavigationBar: const BottomNavBar(currentRoute: '/dashboard'),
     );
   }
 
@@ -465,44 +466,6 @@ class _CreatorDashboardScreenState extends State<CreatorDashboardScreen> {
             color: valueColor,
           ),
           textAlign: TextAlign.center,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildBottomNav() {
-    return BottomNavigationBar(
-      currentIndex: 2,
-      onTap: (index) {
-        switch (index) {
-          case 0:
-            context.go('/home');
-            break;
-          case 1:
-            context.go('/portfolio');
-            break;
-          case 2:
-            // Already on dashboard
-            break;
-        }
-      },
-      selectedItemColor: AppTheme.primaryColor,
-      unselectedItemColor: AppTheme.textTertiary,
-      items: const [
-        BottomNavigationBarItem(
-          icon: Icon(Icons.explore_outlined),
-          activeIcon: Icon(Icons.explore),
-          label: 'Explore',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.pie_chart_outline),
-          activeIcon: Icon(Icons.pie_chart),
-          label: 'Portfolio',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.dashboard_outlined),
-          activeIcon: Icon(Icons.dashboard),
-          label: 'Dashboard',
         ),
       ],
     );

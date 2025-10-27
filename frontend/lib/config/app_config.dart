@@ -18,6 +18,7 @@ class AppConfig {
   static const String getMyIndexesEndpoint = '/api/indexes/my/all';
   static const String userPortfolioEndpoint = '/api/user/portfolio';
   static const String userUSDCBalanceEndpoint = '/api/user/usdc';
+  static const String userSolGasEndpoint = '/api/user/sol-gas';
   // Storage Keys
   static const String tokenKey = 'privy_auth_token';
   static const String userKey = 'privy_user_data';

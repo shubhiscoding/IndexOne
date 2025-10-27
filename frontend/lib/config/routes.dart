@@ -7,7 +7,8 @@ import '../screens/home/home_screen.dart';
 import '../screens/index_detail/index_detail_screen.dart';
 import '../screens/create_index/create_index_screen.dart';
 import '../screens/dashboard/creator_dashboard_screen.dart';
-import '../screens/portfolio/portfolio_screen.dart';
+import '../screens/profile/profile_screen.dart';
+import '../screens/investments/investments_screen.dart';
 
 class AppRouter {
   static final GoRouter router = GoRouter(
@@ -54,7 +55,12 @@ class AppRouter {
       GoRoute(
         path: '/portfolio',
         name: 'portfolio',
-        builder: (context, state) => const PortfolioScreen(),
+        builder: (context, state) => const ProfileScreen(),
+      ),
+      GoRoute(
+        path: '/investments',
+        name: 'investments',
+        builder: (context, state) => const InvestmentsScreen(),
       ),
     ],
     errorBuilder: (context, state) => Scaffold(

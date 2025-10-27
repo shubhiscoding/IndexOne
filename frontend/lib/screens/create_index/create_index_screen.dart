@@ -49,6 +49,30 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
     );
   }
 
+  Widget _buildBottomBar() {
+    final canProceed = _canProceed();
+    return Container(
+      padding: const EdgeInsets.all(AppTheme.spacingL),
+      decoration: BoxDecoration(
+        color: AppTheme.cardColor,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.1),
+            blurRadius: 10,
+            offset: const Offset(0, -5),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        child: CustomButton(
+          text: _getButtonText(),
+          onPressed: canProceed ? () => _handleNext() : null,
+          isLoading: _isLoading,
+        ),
+      ),
+    );
+  }
+
   Widget _buildStepContent() {
     switch (_currentStep) {
       case 0:
@@ -826,30 +850,6 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
             child: const Text('Got it'),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildBottomBar() {
-    final canProceed = _canProceed();
-    return Container(
-      padding: const EdgeInsets.all(AppTheme.spacingL),
-      decoration: BoxDecoration(
-        color: AppTheme.cardColor,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, -5),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        child: CustomButton(
-          text: _getButtonText(),
-          onPressed: canProceed ? () => _handleNext() : null,
-          isLoading: _isLoading,
-        ),
       ),
     );
   }

@@ -96,6 +96,52 @@ export class UserController {
     return;
   }
 
+  // SOL Gas Balance endpoint - calculates SOL reserved for gas
+  async getSolGasBalance(req: AuthRequest, res: Response) {
+    const userReq = req.user as MiniUser;
+    const walletAddress = userReq.walletAddress;
+    const userId = userReq.id;
+    const HELIUS_API_KEY = process.env.HELIUS_API_KEY;
+
+    if(!walletAddress || !HELIUS_API_KEY){
+      res.status(400).json({ error: { code: 'BAD_REQUEST', message: 'Missing wallet address or API key' } });
+      return;
+    }
+
+    const SOL_MINT = "So11111111111111111111111111111111111111112";
+
+    // Get total SOL in wallet
+    const { fungibleTokens } = await searchWalletAssets(walletAddress);
+    let totalSolInWallet = 0;
+    
+    for (const token of fungibleTokens) {
+      if(token.id === SOL_MINT){
+        totalSolInWallet = token.token_info.balance / 10**9; // SOL has 9 decimals
+      }
+    }
+
+    // Get total SOL purchased through investments
+    const investments = await prisma.investment.findMany({
+      where: { userId: userId },
+      select: { solPurchased: true },
+    });
+
+    const totalSolPurchased = investments.reduce(
+      (sum, inv) => sum + Number(inv.solPurchased),
+      0
+    );
+
+    // Calculate available gas SOL
+    const solReservedForGas = totalSolInWallet - totalSolPurchased;
+
+    res.json({
+      totalSolInWallet,
+      totalSolPurchased,
+      solReservedForGas: Math.max(0, solReservedForGas), // Ensure non-negative
+    });
+    return;
+  }
+
   /**
    * PUT /api/user/me
    * Update current user profile

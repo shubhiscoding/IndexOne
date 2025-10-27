@@ -10,5 +10,6 @@ router.get('/me', authenticatePrivy, userController.getCurrentUser);
 router.put('/me', authenticatePrivy, userController.updateUser);
 router.get('/portfolio', authenticatePrivy, userController.getPortfolio);
 router.get('/usdc', authenticatePrivy, userController.getUSDCBalance);
+router.get('/sol-gas', authenticatePrivy, userController.getSolGasBalance);
 
 export default router;

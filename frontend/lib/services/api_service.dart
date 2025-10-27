@@ -245,7 +245,7 @@ class ApiService {
     }
   }
 
-  static Future<double> getUSDCBalance() async {
+  static Future<Map<String, dynamic>> getUSDCBalance() async {
     final headers = await _getHeaders();
     final response = await http.get(
       Uri.parse('$baseUrl${AppConfig.userUSDCBalanceEndpoint}'),
@@ -256,6 +256,20 @@ class ApiService {
       return jsonDecode(response.body);
     } else {
       throw Exception('Failed to load USDC balance: ${response.body}');
+    }
+  }
+
+  static Future<Map<String, dynamic>> getSolGasBalance() async {
+    final headers = await _getHeaders();
+    final response = await http.get(
+      Uri.parse('$baseUrl${AppConfig.userSolGasEndpoint}'),
+      headers: headers,
+    );
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    } else {
+      throw Exception('Failed to load SOL gas balance: ${response.body}');
     }
   }
 
@@ -271,6 +285,26 @@ class ApiService {
       return User.fromJson(jsonDecode(response.body));
     } else {
       throw Exception('Failed to load user: ${response.body}');
+    }
+  }
+
+  static Future<Map<String, dynamic>> updateUser({String? name, String? email}) async {
+    final headers = await _getHeaders();
+    final body = <String, dynamic>{};
+    if (name != null) body['name'] = name;
+    if (email != null) body['email'] = email;
+
+    final response = await http.put(
+      Uri.parse('$baseUrl/api/user/me'),
+      headers: headers,
+      body: jsonEncode(body),
+    );
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    } else {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['error']?['message'] ?? 'Failed to update user');
     }
   }
 
