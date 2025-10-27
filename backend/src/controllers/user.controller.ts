@@ -143,6 +143,68 @@ export class UserController {
   }
 
   /**
+   * GET /api/user/investments
+   * Get user's investments with current values
+   */
+  async getInvestments(req: AuthRequest, res: Response): Promise<void> {
+    try {
+      if (!req.user?.id) {
+        res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } });
+        return;
+      }
+
+      const investments = await prisma.investment.findMany({
+        where: { userId: req.user.id },
+        include: {
+          index: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
+          tokens: {
+            select: {
+              tokenMintAddress: true,
+              amount: true,
+              purchasePrice: true,
+            },
+          },
+        },
+        orderBy: { investedAt: 'desc' },
+      });
+
+      const investmentsData = investments.map((inv) => {
+        const investedAmount = inv.amount.toNumber();
+        
+        // Calculate current value based on token holdings
+        // For now, use invested amount as current value (TODO: fetch real-time prices)
+        const currentValue = investedAmount; // Placeholder until we integrate price feeds
+        
+        const roiPercentage = investedAmount > 0 
+          ? ((currentValue - investedAmount) / investedAmount) * 100 
+          : 0;
+
+        return {
+          id: inv.id,
+          index_id: inv.indexId,
+          index_name: inv.index.name,
+          amount: investedAmount,
+          current_value: currentValue,
+          roi_percentage: roiPercentage,
+          invested_at: inv.investedAt,
+        };
+      });
+
+      res.json({ investments: investmentsData });
+      return;
+    } catch (error: any) {
+      console.error('Get investments error:', error);
+      res.status(500).json({ error: { code: 'FETCH_FAILED', message: error.message } });
+      return;
+    }
+  }
+
+  /**
    * PUT /api/user/me
    * Update current user profile
    */

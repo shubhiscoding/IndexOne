@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../models/index_model.dart';
+import '../../services/api_service.dart';
 
 class InvestmentsScreen extends StatefulWidget {
   const InvestmentsScreen({Key? key}) : super(key: key);
@@ -29,14 +30,10 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
     });
 
     try {
-      // TODO: Replace with actual API call when backend endpoint is ready
-      // final data = await ApiService.getUserInvestments();
-      
-      // Mock data for now
-      await Future.delayed(const Duration(seconds: 1));
+      final investments = await ApiService.getUserInvestments();
       
       setState(() {
-        _investments = _getMockInvestments();
+        _investments = investments;
         _totalInvested = _investments.fold(0.0, (sum, inv) => sum + inv.amount);
         _totalCurrentValue = _investments.fold(0.0, (sum, inv) => sum + inv.currentValue);
         _isLoading = false;
@@ -56,38 +53,6 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
         );
       }
     }
-  }
-
-  List<Investment> _getMockInvestments() {
-    return [
-      Investment(
-        id: '1',
-        indexId: 'idx1',
-        indexName: 'DeFi Leaders',
-        amount: 500.0,
-        currentValue: 575.0,
-        roiPercentage: 15.0,
-        investedAt: DateTime.now().subtract(const Duration(days: 30)),
-      ),
-      Investment(
-        id: '2',
-        indexId: 'idx2',
-        indexName: 'Solana Ecosystem',
-        amount: 300.0,
-        currentValue: 285.0,
-        roiPercentage: -5.0,
-        investedAt: DateTime.now().subtract(const Duration(days: 15)),
-      ),
-      Investment(
-        id: '3',
-        indexId: 'idx3',
-        indexName: 'Gaming Tokens',
-        amount: 200.0,
-        currentValue: 240.0,
-        roiPercentage: 20.0,
-        investedAt: DateTime.now().subtract(const Duration(days: 7)),
-      ),
-    ];
   }
 
   @override
