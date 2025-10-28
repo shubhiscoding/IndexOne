@@ -6,6 +6,7 @@ import '../../models/user_model.dart';
 import '../../services/api_service.dart';
 import '../../services/privy_service.dart';
 import '../../widgets/bottom_nav_bar.dart';
+import '../../widgets/deposit_dialog.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -200,33 +201,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _openDepositModal() async {
-    try {
-      // Open Privy funding modal
-      // await PrivyService.fundWallet();
-      
-      // if (mounted) {
-      //   ScaffoldMessenger.of(context).showSnackBar(
-      //     const SnackBar(
-      //       content: Text('Refreshing balances...'),
-      //       duration: Duration(seconds: 1),
-      //     ),
-      //   );
-      // }
-      
-      // // Refresh balances after deposit
-      // await Future.delayed(const Duration(seconds: 2));
-      // await _loadProfile();
-      throw UnimplementedError('Deposit not yet implemented');
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Deposit error: ${e.toString()}'),
-            backgroundColor: AppTheme.errorColor,
-          ),
-        );
-      }
+    if (_user?.walletAddress == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Wallet address not available'),
+          backgroundColor: AppTheme.errorColor,
+        ),
+      );
+      return;
     }
+
+    await showDialog(
+      context: context,
+      builder: (context) => DepositDialog(
+        walletAddress: _user!.walletAddress,
+      ),
+    );
+    
+    // Refresh balances after dialog closes
+    await _loadProfile();
   }
 
   void _openWithdrawModal() async {

@@ -5,7 +5,7 @@ class AppConfig {
   static const String privyAppClientId = "client-WY6SHr4YoFjAzn6cAXFZX9HVfmiMg9xG8tgeJSJZ5ewbb";
   
   // Backend Configuration
-  static const String backendUrl = 'https://360414df899d.ngrok-free.app';
+  static const String backendUrl = 'https://1f3442e18c22.ngrok-free.app';
   
   // API Endpoints
   static const String authEndpoint = '/api/auth/privy-login';
@@ -35,4 +35,8 @@ class AppConfig {
   // Index Configuration
   static const int maxTokensPerIndex = 6;
   static const String jupiterSearchApiUrl = 'https://lite-api.jup.ag/tokens/v2/search';
+  
+  // Token Logo URLs
+  static const String solLogoUrl = 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/So11111111111111111111111111111111111111112/logo.png';
+  static const String usdcLogoUrl = 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v/logo.png';
 }
