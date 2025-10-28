@@ -7,6 +7,7 @@ import '../../services/api_service.dart';
 import '../../services/privy_service.dart';
 import '../../widgets/bottom_nav_bar.dart';
 import '../../widgets/deposit_dialog.dart';
+import '../../widgets/withdraw_dialog.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -223,41 +224,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _openWithdrawModal() async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => WithdrawDialog(
+        maxAmount: _usdcBalance,
+        onWithdraw: _handleWithdraw,
+      ),
+    );
+
+    // Refresh balances if withdrawal was successful
+    if (result == true) {
+      await _loadProfile();
+    }
+  }
+
+  Future<void> _handleWithdraw(double amount, String recipientAddress) async {
     try {
-      // final user = await PrivyService.instance.getUser();
-      // if (user?.embeddedSolanaWallets.isNotEmpty ?? false) {
-      //   final walletAddress = user!.embeddedSolanaWallets.first.address;
-      //   // Open Privy export wallet modal
-      //   await PrivyService.exportWallet(walletAddress);
-        
-      //   if (mounted) {
-      //     ScaffoldMessenger.of(context).showSnackBar(
-      //       const SnackBar(
-      //         content: Text('Wallet exported successfully'),
-      //         backgroundColor: AppTheme.successColor,
-      //       ),
-      //     );
-      //   }
-      // } else {
-      //   if (mounted) {
-      //     ScaffoldMessenger.of(context).showSnackBar(
-      //       const SnackBar(
-      //         content: Text('No wallet found'),
-      //         backgroundColor: AppTheme.errorColor,
-      //       ),
-      //     );
-      //   }
-      // }
-      throw UnimplementedError('Withdraw not yet implemented');
+      // Send USDC using Privy
+      final signature = await PrivyService.sendUSDC(
+        recipientAddress: recipientAddress,
+        amount: amount,
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Withdrawal successful! Signature: ${signature.substring(0, 8)}...'),
+            backgroundColor: AppTheme.successColor,
+          ),
+        );
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Withdraw error: ${e.toString()}'),
+            content: Text('Withdrawal failed: ${e.toString()}'),
             backgroundColor: AppTheme.errorColor,
           ),
         );
       }
+      rethrow;
     }
   }
 

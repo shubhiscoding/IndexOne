@@ -5,7 +5,7 @@ class AppConfig {
   static const String privyAppClientId = "client-WY6SHr4YoFjAzn6cAXFZX9HVfmiMg9xG8tgeJSJZ5ewbb";
   
   // Backend Configuration
-  static const String backendUrl = 'https://1f3442e18c22.ngrok-free.app';
+  static const String backendUrl = 'https://34057db32030.ngrok-free.app';
   
   // API Endpoints
   static const String authEndpoint = '/api/auth/privy-login';

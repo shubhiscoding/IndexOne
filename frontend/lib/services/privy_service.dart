@@ -188,6 +188,35 @@ class PrivyService {
     }
   }
 
+  /// Send USDC transaction
+  static Future<String> sendUSDC({
+    required String recipientAddress,
+    required double amount,
+  }) async {
+    try {
+      // This is a placeholder for the actual Privy transaction implementation
+      // In a real implementation, you would:
+      // 1. Get the user's embedded Solana wallet
+      // 2. Create a USDC SPL token transfer instruction
+      // 3. Build and sign the transaction using Privy
+      // 4. Send the transaction to the Solana network
+      
+      // For now, we'll throw an unimplemented error with instructions
+      throw UnimplementedError(
+        'USDC transfer requires Privy SDK integration. '
+        'You need to:\n'
+        '1. Get the wallet using _privy.getUser()\n'
+        '2. Create a USDC transfer instruction\n'
+        '3. Use signAndSendTransaction from Privy\n'
+        'Recipient: $recipientAddress\n'
+        'Amount: $amount USDC'
+      );
+    } catch (e) {
+      print('Send USDC error: $e');
+      rethrow;
+    }
+  }
+
   /// Logout user
   static Future<void> logout() async {
     try {
