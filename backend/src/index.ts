@@ -7,6 +7,7 @@ import investmentRoutes from './routes/investment.routes';
 import dashboardRoutes from './routes/dashboard.routes';
 import tokenRoutes from './routes/token.routes';
 import userRoutes from './routes/user.routes';
+import rpcRoutes from './routes/rpc.routes';
 import { errorHandler } from './middleware/error.middleware';
 import { requestLogger } from './middleware/logger.middleware';
 
@@ -40,6 +41,7 @@ app.use('/api/investments', investmentRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/tokens', tokenRoutes);
 app.use('/api/user', userRoutes);
+app.use('/api/rpc', rpcRoutes);
 
 // Error handling
 app.use(errorHandler);

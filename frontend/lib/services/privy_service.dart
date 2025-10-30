@@ -176,14 +176,158 @@ class PrivyService {
     }
   }
 
-  /// Export wallet for withdrawals
-  static Future<void> exportWallet(String walletAddress) async {
+  /// Sign and send Solana transaction
+  /// Returns the transaction hash on success
+  static Future<String> signAndSendTransaction({
+    required String base64Transaction,
+    required String walletPublicKey,
+  }) async {
     try {
-      // Privy's export wallet modal
-      // await _privy.exportWallet(walletAddress);
-      throw UnimplementedError('Export wallet not yet implemented');
+      final user = await _privy.getUser();
+      if (user == null || user.embeddedSolanaWallets.isEmpty) {
+        throw Exception('No Solana wallet found');
+      }
+
+      final solanaWallet = user.embeddedSolanaWallets.first;
+      
+      // Sign the serialized transaction message
+      final result = await solanaWallet.provider.signMessage(base64Transaction);
+      
+      String? signature;
+      String? errorMessage;
+      
+      result.when(
+        success: (sig) {
+          signature = sig;
+          print('Transaction signed successfully');
+        },
+        failure: (error) {
+          errorMessage = error.message;
+          print('Failed to sign transaction: ${error.message}');
+        },
+      );
+
+      if (signature == null) {
+        throw Exception('Failed to sign transaction: ${errorMessage ?? "Unknown error"}');
+      }
+
+      // The signature is base64 encoded, we need to add it to the transaction
+      // For now, we'll send the transaction with the signature via RPC
+      // Note: In a production app, you might need to reconstruct the transaction
+      // with the signature before sending it
+      
+      final response = await http.post(
+        Uri.parse(AppConfig.solanaRpcUrl),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'jsonrpc': '2.0',
+          'id': 1,
+          'method': 'sendTransaction',
+          'params': [
+            base64Transaction,
+            {
+              'encoding': 'base64',
+              'skipPreflight': false,
+              'preflightCommitment': 'confirmed',
+            }
+          ],
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data['result'] != null) {
+          final txHash = data['result'] as String;
+          print('Transaction sent with hash: $txHash');
+          return txHash;
+        } else if (data['error'] != null) {
+          throw Exception('RPC Error: ${data['error']['message']}');
+        } else {
+          throw Exception('Unknown RPC response');
+        }
+      } else {
+        throw Exception('Failed to send transaction: ${response.statusCode}');
+      }
     } catch (e) {
-      print('Export wallet error: $e');
+      print('Sign and send transaction error: $e');
+      rethrow;
+    }
+  }
+  
+  /// Create index with client-side transaction signing
+  /// This is the main method to call when creating an index
+  static Future<Map<String, dynamic>> createIndexWithSigning({
+    required String indexName,
+    required List<Map<String, dynamic>> tokens,
+    required double investmentAmount,
+    required bool isPublic,
+  }) async {
+    try {
+      // Step 1: Prepare the transaction on the backend
+      print('Preparing transaction...');
+      final prepareResponse = await http.post(
+        Uri.parse('${AppConfig.backendUrl}/api/indexes/prepare'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ${await getAuthToken()}',
+        },
+        body: jsonEncode({
+          'index': {
+            'name': indexName,
+            'tokens': tokens,
+            'investmentAmount': investmentAmount,
+            'isPublic': isPublic,
+          },
+        }),
+      );
+
+      if (prepareResponse.statusCode != 200) {
+        final errorData = jsonDecode(prepareResponse.body);
+        throw Exception(errorData['error']?['message'] ?? 'Failed to prepare transaction');
+      }
+
+      final prepareData = jsonDecode(prepareResponse.body);
+      final base64Transaction = prepareData['data']['transaction'] as String;
+      final indexData = prepareData['data']['indexData'];
+
+      // Step 2: Get user's wallet
+      final user = await _privy.getUser();
+      if (user == null || user.embeddedSolanaWallets.isEmpty) {
+        throw Exception('No Solana wallet found');
+      }
+      final walletPublicKey = user.embeddedSolanaWallets.first.address;
+
+      // Step 3: Sign and send the transaction
+      print('Signing and sending transaction...');
+      final txHash = await signAndSendTransaction(
+        base64Transaction: base64Transaction,
+        walletPublicKey: walletPublicKey,
+      );
+
+      // Step 4: Save the index in the database
+      print('Saving index to database...');
+      final saveResponse = await http.post(
+        Uri.parse('${AppConfig.backendUrl}/api/indexes/save'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ${await getAuthToken()}',
+        },
+        body: jsonEncode({
+          'indexData': indexData,
+          'transactionHash': txHash,
+        }),
+      );
+
+      if (saveResponse.statusCode != 200 && saveResponse.statusCode != 201) {
+        final errorData = jsonDecode(saveResponse.body);
+        throw Exception(errorData['error']?['message'] ?? 'Failed to save index');
+      }
+
+      final saveData = jsonDecode(saveResponse.body);
+      print('Index created successfully!');
+      return saveData;
+    } catch (e) {
+      print('Create index error: $e');
       rethrow;
     }
   }

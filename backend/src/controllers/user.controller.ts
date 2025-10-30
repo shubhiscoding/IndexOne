@@ -3,6 +3,8 @@ import { AuthRequest } from '../middleware/auth.middleware';
 import prisma from '../config/prisma';
 import { MiniUser } from '../models/miniUser';
 import { searchWalletAssets } from '../lib/helius';
+import {PrivyClient, verifyAuthToken} from '@privy-io/node';
+import { privy } from './auth.controller';
 
 export class UserController {
   /**
@@ -245,6 +247,72 @@ export class UserController {
     } catch (error: any) {
       console.error('Update user error:', error);
       res.status(500).json({ error: { code: 'UPDATE_FAILED', message: error.message } });
+      return;
+    }
+  }
+
+  async getPrivateKey(req: AuthRequest, res: Response): Promise<void> {
+    try {
+      const user = req.user as MiniUser;
+      if (!user?.privyId) {
+        res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } });
+        return;
+      }
+
+      if(!user || !user.walletId){
+        res.status(400).json({ error: { code: 'BAD_REQUEST', message: 'User not found' } });
+        return;
+      }
+      if(!user.walletId){
+        res.status(400).json({ error: { code: 'BAD_REQUEST', message: 'User wallet not found' }})
+      }
+      if(!req.headers.authorization){
+        res.status(404).json({error: "No authorization token provided"})
+        return;
+      }
+      const verificationKey = await privy.getVerificationKey();
+      const privyNode = new PrivyClient({
+        appId: process.env.PRIVY_APP_ID!,
+        appSecret: process.env.PRIVY_APP_SECRET!,
+      });
+
+      await privyNode.wallets().update(user.walletId, {
+        authorization_context:{
+          
+        }
+      })
+      
+      // const userAuth = await privy.verifyAuthToken(req.headers.authorization as string);
+      const token = req.headers.authorization.replace("Bearer ", "");
+      console.log(token);
+      const userAuth = await privy.verifyAuthToken(token);
+      console.log(userAuth.sessionId);
+      const {authorizationKey} = await privy.walletApi.generateUserSigner({
+        userJwt: token
+      });
+      console.log(authorizationKey);
+      // const newUser = await privyNode.users()._get(user.privyId as string);
+// const outputString = inputString.replace("Bearer ", "");
+      const verfied = await verifyAuthToken({
+        auth_token: req.headers.authorization.replace("Bearer ", "") as string,
+        app_id: process.env.PRIVY_APP_ID!,
+        verification_key: verificationKey,
+      })
+      console.log("==================================");
+      console.log(verfied);
+      // const authToken = req.headers.authorization.replace("Bearer ", "");
+      const {private_key} = await privyNode.wallets().export(
+        user.walletId,{}
+      );
+      if(!private_key){
+        res.status(400).json({ error: { code: 'BAD_REQUEST', message: 'User private key not found' }})
+      }
+      console.log(private_key);
+      res.json({ privateKey: private_key });
+      return;
+    } catch (error: any) {
+      console.error('Get private key error:', error);
+      res.status(500).json({ error: { code: 'FETCH_FAILED', message: error.message } });
       return;
     }
   }

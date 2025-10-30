@@ -4,6 +4,7 @@ import '../../config/theme.dart';
 import '../../config/app_config.dart';
 import '../../models/jupiter_token_model.dart';
 import '../../services/api_service.dart';
+import '../../services/privy_service.dart';
 import '../../widgets/common/custom_button.dart';
 import 'dart:async';
 
@@ -972,8 +973,8 @@ class _CreateIndexScreenState extends State<CreateIndexScreen> {
         // Parse investment amount
         final investmentAmount = double.parse(_investmentController.text);
 
-        // Call API to create index (with initial investment)
-        await ApiService.createIndex(
+        // Call Privy service to create index with client-side signing
+        await PrivyService.createIndexWithSigning(
           indexName: _nameController.text.trim(),
           tokens: tokens,
           investmentAmount: investmentAmount,

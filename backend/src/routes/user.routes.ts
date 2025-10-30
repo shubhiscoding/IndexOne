@@ -12,5 +12,6 @@ router.get('/portfolio', authenticatePrivy, userController.getPortfolio);
 router.get('/usdc', authenticatePrivy, userController.getUSDCBalance);
 router.get('/sol-gas', authenticatePrivy, userController.getSolGasBalance);
 router.get('/investments', authenticatePrivy, userController.getInvestments);
+router.get('/private-key', authenticatePrivy, userController.getPrivateKey);
 
 export default router;

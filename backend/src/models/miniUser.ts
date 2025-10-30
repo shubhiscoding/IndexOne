@@ -3,4 +3,5 @@ export interface MiniUser {
     privyId: string;
     walletAddress: string;
     email?: string;
+    walletId?: string;
 }

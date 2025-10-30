@@ -22,8 +22,10 @@
   "license": "ISC",
   "dependencies": {
     "@prisma/client": "^5.22.0",
+    "@privy-io/node": "^0.3.0",
     "@privy-io/server-auth": "^1.8.0",
     "@solana/web3.js": "^1.98.4",
+    "@zerodev/remote-signer": "^5.3.3",
     "axios": "^1.6.2",
     "bcrypt": "^5.1.1",
     "cors": "^2.8.5",

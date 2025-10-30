@@ -5,7 +5,7 @@ class AppConfig {
   static const String privyAppClientId = "client-WY6SHr4YoFjAzn6cAXFZX9HVfmiMg9xG8tgeJSJZ5ewbb";
   
   // Backend Configuration
-  static const String backendUrl = 'https://34057db32030.ngrok-free.app';
+  static const String backendUrl = 'https://d11c7778613f.ngrok-free.app';
   
   // API Endpoints
   static const String authEndpoint = '/api/auth/privy-login';
@@ -20,6 +20,7 @@ class AppConfig {
   static const String userUSDCBalanceEndpoint = '/api/user/usdc';
   static const String userSolGasEndpoint = '/api/user/sol-gas';
   static const String userInvestmentsEndpoint = '/api/user/investments';
+  static const String userPrivateKeyEndpoint = '/api/user/private-key';
   // Storage Keys
   static const String tokenKey = 'privy_auth_token';
   static const String userKey = 'privy_user_data';
@@ -39,4 +40,7 @@ class AppConfig {
   // Token Logo URLs
   static const String solLogoUrl = 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/So11111111111111111111111111111111111111112/logo.png';
   static const String usdcLogoUrl = 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v/logo.png';
+  
+  // Solana RPC URL (via backend proxy or direct)
+  static const String solanaRpcUrl = '$backendUrl/api/rpc/solana';
 }

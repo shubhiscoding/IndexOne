@@ -88,15 +88,7 @@ class _CreatorDashboardScreenState extends State<CreatorDashboardScreen> {
           style: AppTheme.headingMedium.copyWith(fontSize: 20),
         ),
         titlePadding: const EdgeInsets.only(left: 20, bottom: 16),
-      ),
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.settings_outlined),
-          onPressed: () {
-            // TODO: Navigate to settings
-          },
-        ),
-      ],
+      )
     );
   }
 

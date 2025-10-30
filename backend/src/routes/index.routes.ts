@@ -10,7 +10,8 @@ router.get('/', optionalAuth, indexController.getIndexes);
 router.get('/:id', optionalAuth, indexController.getIndexDetail);
 
 // Protected routes (require authentication)
-router.post('/', authenticatePrivy, indexController.createIndex);
+router.post('/prepare', authenticatePrivy, indexController.prepareIndexTransaction);
+router.post('/save', authenticatePrivy, indexController.saveIndexAfterTransaction);
 router.put('/:id', authenticatePrivy, indexController.updateIndex);
 router.get('/my/all', authenticatePrivy, indexController.getMyIndexes);
 

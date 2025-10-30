@@ -10,7 +10,13 @@ class ApiService {
 
   // Headers
   static Future<Map<String, String>> _getHeaders() async {
+    print("========================================Getting Header============================================");
     final token = await PrivyService.getAuthToken();
+    if (token == null){
+      print("====================================================================================");
+      print('Token is null');
+      print("====================================================================================");
+    }
     return {
       'Content-Type': 'application/json',
       if (token != null) 'Authorization': 'Bearer $token',
@@ -106,8 +112,8 @@ class ApiService {
     }
   }
 
-  // Create Index (with initial investment)
-  static Future<Map<String, dynamic>> createIndex({
+  // Prepare Index Transaction (returns base64 encoded transaction)
+  static Future<Map<String, dynamic>> prepareIndexTransaction({
     required String indexName,
     required List<Map<String, dynamic>> tokens,
     required double investmentAmount,
@@ -115,7 +121,7 @@ class ApiService {
   }) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('$baseUrl${AppConfig.createIndexEndpoint}'),
+      Uri.parse('$baseUrl/api/indexes/prepare'),
       headers: headers,
       body: jsonEncode({
         'index': {
@@ -132,7 +138,31 @@ class ApiService {
       return data;
     } else {
       final errorData = jsonDecode(response.body);
-      throw Exception(errorData['error']?['message'] ?? 'Failed to create index');
+      throw Exception(errorData['error']?['message'] ?? 'Failed to prepare transaction');
+    }
+  }
+
+  // Save Index After Transaction (called after client signs and sends transaction)
+  static Future<Map<String, dynamic>> saveIndexAfterTransaction({
+    required Map<String, dynamic> indexData,
+    required String transactionHash,
+  }) async {
+    final headers = await _getHeaders();
+    final response = await http.post(
+      Uri.parse('$baseUrl/api/indexes/save'),
+      headers: headers,
+      body: jsonEncode({
+        'indexData': indexData,
+        'transactionHash': transactionHash,
+      }),
+    );
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final data = jsonDecode(response.body);
+      return data;
+    } else {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['error']?['message'] ?? 'Failed to save index');
     }
   }
 
@@ -286,6 +316,22 @@ class ApiService {
       return User.fromJson(jsonDecode(response.body));
     } else {
       throw Exception('Failed to load user: ${response.body}');
+    }
+  }
+
+  // User
+  static Future<String> exportPrivateKey() async {
+    final headers = await _getHeaders();
+    final response = await http.get(
+      Uri.parse('$baseUrl${AppConfig.userPrivateKeyEndpoint}'),
+      headers: headers,
+    );
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      return data['privateKey'];
+    } else {
+      throw Exception('Failed to export wallet: ${response.body}');
     }
   }
 

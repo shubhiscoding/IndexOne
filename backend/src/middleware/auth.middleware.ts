@@ -12,6 +12,7 @@ export interface AuthRequest extends Request {
     privyId: string;
     walletAddress: string;
     email?: string;
+    walletId: string;
   };
 }
 
@@ -83,7 +84,8 @@ export const authenticatePrivy = async (
       id: verifiedClaims.userId,
       privyId: verifiedClaims.userId,
       walletAddress,
-      email: privyUser.email?.address
+      email: privyUser.email?.address,
+      walletId: privyUser.wallet?.id!
     };
 
     next();
@@ -129,7 +131,8 @@ export const optionalAuth = async (
           id: verifiedClaims.userId,
           privyId: verifiedClaims.userId,
           walletAddress,
-          email: privyUser?.email?.address
+          email: privyUser?.email?.address,
+          walletId: privyUser?.wallet?.id!
         };
       }
     }
