@@ -1,6 +1,6 @@
 # IndexOne - Crypto Index Investment Platform
 
-A minimalist, user-friendly mobile app for creating and investing in crypto indexes.
+(A Demo repo for hackathon purpose) A minimalist, user-friendly mobile app for creating and investing in crypto indexes.
 
 ## Overview
 
