@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../config/theme.dart';
-import '../config/app_config.dart';
 
 class WithdrawDialog extends StatefulWidget {
   final double maxAmount;
-  final Function(double amount, String recipientAddress) onWithdraw;
+  final Future<void> Function(double amount, String recipientAddress) onWithdraw;
 
   const WithdrawDialog({
     Key? key,
@@ -18,9 +17,9 @@ class WithdrawDialog extends StatefulWidget {
 }
 
 class _WithdrawDialogState extends State<WithdrawDialog> {
+  final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _addressController = TextEditingController();
-  final _formKey = GlobalKey<FormState>();
   bool _isProcessing = false;
 
   @override
@@ -30,307 +29,30 @@ class _WithdrawDialogState extends State<WithdrawDialog> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.radiusL),
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(AppTheme.spacingL),
-        constraints: const BoxConstraints(maxWidth: 400),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Image.network(
-                          AppConfig.usdcLogoUrl,
-                          width: 32,
-                          height: 32,
-                          errorBuilder: (context, error, stackTrace) {
-                            return const Icon(
-                              Icons.account_balance_wallet,
-                              size: 32,
-                            );
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: AppTheme.spacingM),
-                      Text(
-                        'Withdraw',
-                        style: AppTheme.headingMedium,
-                      ),
-                    ],
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(context),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppTheme.spacingL),
-
-              // Available Balance
-              _buildBalanceCard(),
-              const SizedBox(height: AppTheme.spacingL),
-
-              // Amount Input
-              _buildAmountInput(),
-              const SizedBox(height: AppTheme.spacingL),
-
-              // Recipient Address Input
-              _buildAddressInput(),
-              const SizedBox(height: AppTheme.spacingL),
-
-              // Warning Message
-              _buildWarningMessage(),
-              const SizedBox(height: AppTheme.spacingL),
-
-              // Action Buttons
-              _buildActionButtons(),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBalanceCard() {
-    return Container(
-      padding: const EdgeInsets.all(AppTheme.spacingM),
-      decoration: BoxDecoration(
-        color: AppTheme.primaryColor.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(AppTheme.radiusM),
-        border: Border.all(
-          color: AppTheme.primaryColor.withOpacity(0.3),
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            'Available Balance',
-            style: AppTheme.bodyMedium.copyWith(
-              color: AppTheme.textSecondary,
-            ),
-          ),
-          Text(
-            '\$${widget.maxAmount.toStringAsFixed(2)}',
-            style: AppTheme.headingSmall.copyWith(
-              color: AppTheme.primaryColor,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAmountInput() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Amount (USDC)',
-          style: AppTheme.bodyMedium.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: AppTheme.spacingS),
-        TextFormField(
-          controller: _amountController,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(
-            hintText: '0.00',
-            prefixIcon: const Icon(Icons.attach_money),
-            suffixIcon: TextButton(
-              onPressed: () {
-                _amountController.text = widget.maxAmount.toStringAsFixed(2);
-              },
-              child: Text(
-                'MAX',
-                style: AppTheme.bodySmall.copyWith(
-                  color: AppTheme.primaryColor,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppTheme.radiusM),
-            ),
-          ),
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return 'Please enter an amount';
-            }
-            final amount = double.tryParse(value);
-            if (amount == null) {
-              return 'Please enter a valid number';
-            }
-            if (amount <= 0) {
-              return 'Amount must be greater than 0';
-            }
-            if (amount > widget.maxAmount) {
-              return 'Insufficient balance';
-            }
-            return null;
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAddressInput() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Recipient Wallet Address',
-          style: AppTheme.bodyMedium.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: AppTheme.spacingS),
-        TextFormField(
-          controller: _addressController,
-          decoration: InputDecoration(
-            hintText: 'Enter Solana wallet address',
-            prefixIcon: const Icon(Icons.account_balance_wallet),
-            suffixIcon: IconButton(
-              icon: const Icon(Icons.qr_code_scanner),
-              onPressed: () {
-                // TODO: Implement QR code scanner
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('QR scanner not yet implemented'),
-                  ),
-                );
-              },
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppTheme.radiusM),
-            ),
-          ),
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return 'Please enter a wallet address';
-            }
-            // Basic Solana address validation (32-44 characters, base58)
-            if (value.length < 32 || value.length > 44) {
-              return 'Invalid Solana address length';
-            }
-            // Check if it contains only valid base58 characters
-            final base58Regex = RegExp(r'^[1-9A-HJ-NP-Za-km-z]+$');
-            if (!base58Regex.hasMatch(value)) {
-              return 'Invalid Solana address format';
-            }
-            return null;
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _buildWarningMessage() {
-    return Container(
-      padding: const EdgeInsets.all(AppTheme.spacingM),
-      decoration: BoxDecoration(
-        color: AppTheme.warningColor.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(AppTheme.radiusM),
-        border: Border.all(
-          color: AppTheme.warningColor.withOpacity(0.3),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            Icons.warning_amber_rounded,
-            color: AppTheme.warningColor,
-            size: 20,
-          ),
-          const SizedBox(width: AppTheme.spacingS),
-          Expanded(
-            child: Text(
-              'Double-check the recipient address. Transactions cannot be reversed.',
-              style: AppTheme.bodySmall.copyWith(
-                color: AppTheme.textPrimary,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActionButtons() {
-    return Row(
-      children: [
-        Expanded(
-          child: OutlinedButton(
-            onPressed: _isProcessing ? null : () => Navigator.pop(context),
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: AppTheme.spacingM),
-              side: BorderSide(color: AppTheme.dividerColor),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppTheme.radiusM),
-              ),
-            ),
-            child: Text(
-              'Cancel',
-              style: AppTheme.bodyMedium.copyWith(
-                color: AppTheme.textPrimary,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: AppTheme.spacingM),
-        Expanded(
-          child: ElevatedButton(
-            onPressed: _isProcessing ? null : _handleWithdraw,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primaryColor,
-              padding: const EdgeInsets.symmetric(vertical: AppTheme.spacingM),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppTheme.radiusM),
-              ),
-            ),
-            child: _isProcessing
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    ),
-                  )
-                : Text(
-                    'Withdraw',
-                    style: AppTheme.bodyMedium.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-          ),
-        ),
-      ],
-    );
+  void _setMaxAmount() {
+    _amountController.text = widget.maxAmount.toStringAsFixed(2);
   }
 
   Future<void> _handleWithdraw() async {
     if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    final amount = double.tryParse(_amountController.text.trim());
+    final address = _addressController.text.trim();
+
+    if (amount == null || amount <= 0) {
+      _showError('Please enter a valid amount');
+      return;
+    }
+
+    if (amount > widget.maxAmount) {
+      _showError('Insufficient balance');
+      return;
+    }
+
+    if (address.isEmpty) {
+      _showError('Please enter a recipient address');
       return;
     }
 
@@ -339,22 +61,14 @@ class _WithdrawDialogState extends State<WithdrawDialog> {
     });
 
     try {
-      final amount = double.parse(_amountController.text);
-      final address = _addressController.text.trim();
-
       await widget.onWithdraw(amount, address);
-
+      
       if (mounted) {
-        Navigator.pop(context, true);
+        Navigator.of(context).pop(true); // Return true on success
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Withdrawal failed: ${e.toString()}'),
-            backgroundColor: AppTheme.errorColor,
-          ),
-        );
+        _showError('Withdrawal failed: ${e.toString()}');
       }
     } finally {
       if (mounted) {
@@ -363,5 +77,155 @@ class _WithdrawDialogState extends State<WithdrawDialog> {
         });
       }
     }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: AppTheme.errorColor,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Withdraw USDC'),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Balance Display
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.primaryColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Available Balance:',
+                      style: AppTheme.bodyMedium,
+                    ),
+                    Text(
+                      '\$${widget.maxAmount.toStringAsFixed(2)}',
+                      style: AppTheme.bodyLarge.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Amount Input
+              TextFormField(
+                controller: _amountController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: 'Amount (USDC)',
+                  hintText: '0.00',
+                  prefixText: '\$ ',
+                  suffixIcon: TextButton(
+                    onPressed: _setMaxAmount,
+                    child: const Text('MAX'),
+                  ),
+                  border: const OutlineInputBorder(),
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+                ],
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Please enter an amount';
+                  }
+                  final amount = double.tryParse(value);
+                  if (amount == null || amount <= 0) {
+                    return 'Please enter a valid amount';
+                  }
+                  if (amount > widget.maxAmount) {
+                    return 'Insufficient balance';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+
+              // Recipient Address Input
+              TextFormField(
+                controller: _addressController,
+                decoration: const InputDecoration(
+                  labelText: 'Recipient Address',
+                  hintText: 'Enter Solana wallet address',
+                  border: OutlineInputBorder(),
+                ),
+                maxLines: 2,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Please enter a recipient address';
+                  }
+                  // Basic Solana address validation (32-44 characters, base58)
+                  if (value.trim().length < 32 || value.trim().length > 44) {
+                    return 'Invalid Solana address';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 8),
+
+              // Warning Message
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: Colors.orange.withOpacity(0.3)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      size: 16,
+                      color: Colors.orange[700],
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Double check the recipient address. Transactions cannot be reversed.',
+                        style: AppTheme.bodySmall.copyWith(
+                          color: Colors.orange[700],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isProcessing ? null : () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: _isProcessing ? null : _handleWithdraw,
+          child: _isProcessing
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Withdraw'),
+        ),
+      ],
+    );
   }
 }

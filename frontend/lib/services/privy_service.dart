@@ -3,6 +3,25 @@ import 'package:privy_flutter/privy_flutter.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../config/app_config.dart';
+import 'package:solana/encoder.dart';
+import 'package:solana/solana.dart';
+import 'package:convert/convert.dart';
+
+
+  /// Helper to get associated token account address
+  Future<Ed25519HDPublicKey> getAssociatedTokenAccount({
+    required Ed25519HDPublicKey owner,
+    required Ed25519HDPublicKey mint,
+  }) {
+    return Ed25519HDPublicKey.findProgramAddress(
+      seeds: [
+        owner.bytes,
+        TokenProgram.id.bytes,
+        mint.bytes,
+      ],
+      programId: AssociatedTokenAccountProgram.id,
+    );
+  }
 
 class PrivyService {
   static late Privy _privy;
@@ -40,6 +59,175 @@ class PrivyService {
     );
   }
 
+  /// Send USDC transaction
+  static Future<String> sendUSDC({
+    required String recipientAddress,
+    required double amount,
+  }) async {
+    try {
+      print('Starting USDC transfer...');
+      
+      // Get Solana wallet
+      final solanaWallet = _privy.user?.embeddedSolanaWallets.first;
+      if (solanaWallet == null) {
+        throw Exception('No Solana wallet found');
+      }
+
+      final rpcClient = RpcClient(AppConfig.solanaRPC);
+      final walletPublicKey = Ed25519HDPublicKey.fromBase58(solanaWallet.address);
+      final recipientPublicKey = Ed25519HDPublicKey.fromBase58(recipientAddress);
+      
+      // USDC token mint address (mainnet - verify this matches your network)
+      final usdcMint = Ed25519HDPublicKey.fromBase58(
+        'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+      );
+      
+      print('Getting associated token accounts...');
+      
+      // Get associated token accounts
+      final senderTokenAccount = await _getAssociatedTokenAccount(
+        owner: walletPublicKey,
+        mint: usdcMint,
+      );
+      
+      final recipientTokenAccount = await _getAssociatedTokenAccount(
+        owner: recipientPublicKey,
+        mint: usdcMint,
+      );
+      
+      print('Sender token account: ${senderTokenAccount.toBase58()}');
+      print('Recipient token account: ${recipientTokenAccount.toBase58()}');
+      
+      // Convert amount to USDC's smallest unit (6 decimals)
+      final amountInSmallestUnit = (amount * 1000000).toInt();
+      print('Amount in smallest unit: $amountInSmallestUnit');
+      
+      // Build instructions
+      final instructions = <Instruction>[];
+      
+      // Check if recipient token account exists
+      print('Checking if recipient token account exists...');
+      try {
+        final recipientAccountInfo = await rpcClient.getAccountInfo(
+          recipientTokenAccount.toBase58(),
+        );
+        
+        if (recipientAccountInfo.value == null) {
+          print('Creating associated token account for recipient...');
+        }
+      } catch (e) {
+        print('Recipient account does not exist, will create it. Error: $e');
+      }
+      
+      // Add SPL token transfer instruction
+      print('Adding transfer instruction...');
+      instructions.add(
+        TokenInstruction.transfer(
+          source: senderTokenAccount,
+          destination: recipientTokenAccount,
+          owner: walletPublicKey,
+          amount: amountInSmallestUnit,
+        ),
+      );
+
+      
+      // Get recent blockhash
+      print('Getting recent blockhash...');
+      final recentBlockhash = await rpcClient.getLatestBlockhash();
+      print('Blockhash: ${recentBlockhash.value.blockhash}');
+      
+      // Create message
+      final message = Message(
+        instructions: instructions,
+      );
+      
+      // Compile the message with blockhash and fee payer
+      print('Compiling message...');
+      final compiledMessage = message.compile(
+        recentBlockhash: recentBlockhash.value.blockhash,
+        feePayer: walletPublicKey,
+      );
+      
+      // Convert compiled message to base64 for signing
+      final messageBytes = compiledMessage.toByteArray().toList();
+      final base64Message = base64Encode(messageBytes);
+      
+      print('Requesting signature from Privy...');
+      
+      // Sign the message using Privy
+      final signResult = await solanaWallet.provider.signMessage(base64Message);
+      
+      // Handle the signing result
+      String? signatureBase64;
+      signResult.fold(
+        onSuccess: (sig) {
+          signatureBase64 = sig;
+          print('Message signed successfully');
+        },
+        onFailure: (error) {
+          throw Exception('Transaction signing failed: ${error.message}');
+        },
+      );
+      
+      if (signatureBase64 == null) {
+        throw Exception('Failed to sign transaction - no signature returned');
+      }
+      
+      print('Creating signed transaction...');
+      
+      // Decode the signature from base64
+      final signatureBytes = base64Decode(signatureBase64!);
+      
+      // Create the signed transaction
+      final signedTx = SignedTx(
+        compiledMessage: compiledMessage,
+        signatures: [
+          Signature(signatureBytes, publicKey: walletPublicKey)
+        ],
+      );
+
+      print("=======================================================");
+      print(signedTx.encode());
+      print("=======================================================");
+      
+      // Send the transaction
+      print('Sending transaction to Solana network...');
+      final txHash = await rpcClient.sendTransaction(
+        signedTx.encode(),
+        preflightCommitment: Commitment.confirmed,
+      );
+      
+      print('✅ USDC transaction sent successfully!');
+      print('Transaction hash: $txHash');
+      
+      return txHash;
+      
+    } catch (e, stackTrace) {
+      print('❌ Send USDC error: $e');
+      print('Stack trace: $stackTrace');
+      rethrow;
+    }
+  }
+
+  /// Helper to get associated token account address
+  static Future<Ed25519HDPublicKey> _getAssociatedTokenAccount({
+    required Ed25519HDPublicKey owner,
+    required Ed25519HDPublicKey mint,
+  }) async {
+    try {
+      return await Ed25519HDPublicKey.findProgramAddress(
+        seeds: [
+          owner.bytes,
+          TokenProgram.id.bytes,
+          mint.bytes,
+        ],
+        programId: AssociatedTokenAccountProgram.id,
+      );
+    } catch (e) {
+      print('Error finding associated token account: $e');
+      rethrow;
+    }
+  }
   /// Login with Twitter (OAuth)
   /// TODO: Implement Twitter login
   /// Example:
@@ -178,81 +366,81 @@ class PrivyService {
 
   /// Sign and send Solana transaction
   /// Returns the transaction hash on success
-  static Future<String> signAndSendTransaction({
-    required String base64Transaction,
-    required String walletPublicKey,
-  }) async {
-    try {
-      final user = await _privy.getUser();
-      if (user == null || user.embeddedSolanaWallets.isEmpty) {
-        throw Exception('No Solana wallet found');
-      }
+  // static Future<String> signAndSendTransaction({
+  //   required String base64Transaction,
+  //   required String walletPublicKey,
+  // }) async {
+  //   try {
+  //     final user = await _privy.getUser();
+  //     if (user == null || user.embeddedSolanaWallets.isEmpty) {
+  //       throw Exception('No Solana wallet found');
+  //     }
 
-      final solanaWallet = user.embeddedSolanaWallets.first;
+  //     final solanaWallet = user.embeddedSolanaWallets.first;
       
-      // Sign the serialized transaction message
-      final result = await solanaWallet.provider.signMessage(base64Transaction);
+  //     // Sign the serialized transaction message
+  //     final result = await solanaWallet.provider.signMessage(base64Transaction);
       
-      String? signature;
-      String? errorMessage;
+  //     String? signature;
+  //     String? errorMessage;
       
-      result.when(
-        success: (sig) {
-          signature = sig;
-          print('Transaction signed successfully');
-        },
-        failure: (error) {
-          errorMessage = error.message;
-          print('Failed to sign transaction: ${error.message}');
-        },
-      );
+  //     result.when(
+  //       success: (sig) {
+  //         signature = sig;
+  //         print('Transaction signed successfully');
+  //       },
+  //       failure: (error) {
+  //         errorMessage = error.message;
+  //         print('Failed to sign transaction: ${error.message}');
+  //       },
+  //     );
 
-      if (signature == null) {
-        throw Exception('Failed to sign transaction: ${errorMessage ?? "Unknown error"}');
-      }
+  //     if (signature == null) {
+  //       throw Exception('Failed to sign transaction: ${errorMessage ?? "Unknown error"}');
+  //     }
 
-      // The signature is base64 encoded, we need to add it to the transaction
-      // For now, we'll send the transaction with the signature via RPC
-      // Note: In a production app, you might need to reconstruct the transaction
-      // with the signature before sending it
+  //     // The signature is base64 encoded, we need to add it to the transaction
+  //     // For now, we'll send the transaction with the signature via RPC
+  //     // Note: In a production app, you might need to reconstruct the transaction
+  //     // with the signature before sending it
       
-      final response = await http.post(
-        Uri.parse(AppConfig.solanaRpcUrl),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'jsonrpc': '2.0',
-          'id': 1,
-          'method': 'sendTransaction',
-          'params': [
-            base64Transaction,
-            {
-              'encoding': 'base64',
-              'skipPreflight': false,
-              'preflightCommitment': 'confirmed',
-            }
-          ],
-        }),
-      );
+  //     final response = await http.post(
+  //       Uri.parse(AppConfig.solanaRpcUrl),
+  //       headers: {'Content-Type': 'application/json'},
+  //       body: jsonEncode({
+  //         'jsonrpc': '2.0',
+  //         'id': 1,
+  //         'method': 'sendTransaction',
+  //         'params': [
+  //           base64Transaction,
+  //           {
+  //             'encoding': 'base64',
+  //             'skipPreflight': false,
+  //             'preflightCommitment': 'confirmed',
+  //           }
+  //         ],
+  //       }),
+  //     );
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['result'] != null) {
-          final txHash = data['result'] as String;
-          print('Transaction sent with hash: $txHash');
-          return txHash;
-        } else if (data['error'] != null) {
-          throw Exception('RPC Error: ${data['error']['message']}');
-        } else {
-          throw Exception('Unknown RPC response');
-        }
-      } else {
-        throw Exception('Failed to send transaction: ${response.statusCode}');
-      }
-    } catch (e) {
-      print('Sign and send transaction error: $e');
-      rethrow;
-    }
-  }
+  //     if (response.statusCode == 200) {
+  //       final data = jsonDecode(response.body);
+  //       if (data['result'] != null) {
+  //         final txHash = data['result'] as String;
+  //         print('Transaction sent with hash: $txHash');
+  //         return txHash;
+  //       } else if (data['error'] != null) {
+  //         throw Exception('RPC Error: ${data['error']['message']}');
+  //       } else {
+  //         throw Exception('Unknown RPC response');
+  //       }
+  //     } else {
+  //       throw Exception('Failed to send transaction: ${response.statusCode}');
+  //     }
+  //   } catch (e) {
+  //     print('Sign and send transaction error: $e');
+  //     rethrow;
+  //   }
+  // }
   
   /// Create index with client-side transaction signing
   /// This is the main method to call when creating an index
@@ -262,103 +450,75 @@ class PrivyService {
     required double investmentAmount,
     required bool isPublic,
   }) async {
-    try {
-      // Step 1: Prepare the transaction on the backend
-      print('Preparing transaction...');
-      final prepareResponse = await http.post(
-        Uri.parse('${AppConfig.backendUrl}/api/indexes/prepare'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ${await getAuthToken()}',
-        },
-        body: jsonEncode({
-          'index': {
-            'name': indexName,
-            'tokens': tokens,
-            'investmentAmount': investmentAmount,
-            'isPublic': isPublic,
-          },
-        }),
-      );
+    // try {
+    //   // Step 1: Prepare the transaction on the backend
+    //   print('Preparing transaction...');
+    //   final prepareResponse = await http.post(
+    //     Uri.parse('${AppConfig.backendUrl}/api/indexes/prepare'),
+    //     headers: {
+    //       'Content-Type': 'application/json',
+    //       'Authorization': 'Bearer ${await getAuthToken()}',
+    //     },
+    //     body: jsonEncode({
+    //       'index': {
+    //         'name': indexName,
+    //         'tokens': tokens,
+    //         'investmentAmount': investmentAmount,
+    //         'isPublic': isPublic,
+    //       },
+    //     }),
+    //   );
 
-      if (prepareResponse.statusCode != 200) {
-        final errorData = jsonDecode(prepareResponse.body);
-        throw Exception(errorData['error']?['message'] ?? 'Failed to prepare transaction');
-      }
+    //   if (prepareResponse.statusCode != 200) {
+    //     final errorData = jsonDecode(prepareResponse.body);
+    //     throw Exception(errorData['error']?['message'] ?? 'Failed to prepare transaction');
+    //   }
 
-      final prepareData = jsonDecode(prepareResponse.body);
-      final base64Transaction = prepareData['data']['transaction'] as String;
-      final indexData = prepareData['data']['indexData'];
+    //   final prepareData = jsonDecode(prepareResponse.body);
+    //   final base64Transaction = prepareData['data']['transaction'] as String;
+    //   final indexData = prepareData['data']['indexData'];
 
-      // Step 2: Get user's wallet
-      final user = await _privy.getUser();
-      if (user == null || user.embeddedSolanaWallets.isEmpty) {
-        throw Exception('No Solana wallet found');
-      }
-      final walletPublicKey = user.embeddedSolanaWallets.first.address;
+    //   // Step 2: Get user's wallet
+    //   final user = await _privy.getUser();
+    //   if (user == null || user.embeddedSolanaWallets.isEmpty) {
+    //     throw Exception('No Solana wallet found');
+    //   }
+    //   final walletPublicKey = user.embeddedSolanaWallets.first.address;
 
-      // Step 3: Sign and send the transaction
-      print('Signing and sending transaction...');
-      final txHash = await signAndSendTransaction(
-        base64Transaction: base64Transaction,
-        walletPublicKey: walletPublicKey,
-      );
+    //   // Step 3: Sign and send the transaction
+    //   print('Signing and sending transaction...');
+    //   final txHash = await signAndSendTransaction(
+    //     base64Transaction: base64Transaction,
+    //     walletPublicKey: walletPublicKey,
+    //   );
 
-      // Step 4: Save the index in the database
-      print('Saving index to database...');
-      final saveResponse = await http.post(
-        Uri.parse('${AppConfig.backendUrl}/api/indexes/save'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ${await getAuthToken()}',
-        },
-        body: jsonEncode({
-          'indexData': indexData,
-          'transactionHash': txHash,
-        }),
-      );
+    //   // Step 4: Save the index in the database
+    //   print('Saving index to database...');
+    //   final saveResponse = await http.post(
+    //     Uri.parse('${AppConfig.backendUrl}/api/indexes/save'),
+    //     headers: {
+    //       'Content-Type': 'application/json',
+    //       'Authorization': 'Bearer ${await getAuthToken()}',
+    //     },
+    //     body: jsonEncode({
+    //       'indexData': indexData,
+    //       'transactionHash': txHash,
+    //     }),
+    //   );
 
-      if (saveResponse.statusCode != 200 && saveResponse.statusCode != 201) {
-        final errorData = jsonDecode(saveResponse.body);
-        throw Exception(errorData['error']?['message'] ?? 'Failed to save index');
-      }
+    //   if (saveResponse.statusCode != 200 && saveResponse.statusCode != 201) {
+    //     final errorData = jsonDecode(saveResponse.body);
+    //     throw Exception(errorData['error']?['message'] ?? 'Failed to save index');
+    //   }
 
-      final saveData = jsonDecode(saveResponse.body);
-      print('Index created successfully!');
-      return saveData;
-    } catch (e) {
-      print('Create index error: $e');
-      rethrow;
-    }
-  }
-
-  /// Send USDC transaction
-  static Future<String> sendUSDC({
-    required String recipientAddress,
-    required double amount,
-  }) async {
-    try {
-      // This is a placeholder for the actual Privy transaction implementation
-      // In a real implementation, you would:
-      // 1. Get the user's embedded Solana wallet
-      // 2. Create a USDC SPL token transfer instruction
-      // 3. Build and sign the transaction using Privy
-      // 4. Send the transaction to the Solana network
-      
-      // For now, we'll throw an unimplemented error with instructions
-      throw UnimplementedError(
-        'USDC transfer requires Privy SDK integration. '
-        'You need to:\n'
-        '1. Get the wallet using _privy.getUser()\n'
-        '2. Create a USDC transfer instruction\n'
-        '3. Use signAndSendTransaction from Privy\n'
-        'Recipient: $recipientAddress\n'
-        'Amount: $amount USDC'
-      );
-    } catch (e) {
-      print('Send USDC error: $e');
-      rethrow;
-    }
+    //   final saveData = jsonDecode(saveResponse.body);
+    //   print('Index created successfully!');
+    //   return saveData;
+    // } catch (e) {
+    //   print('Create index error: $e');
+    //   rethrow;
+    // }
+    throw UnimplementedError('Create index with signing not yet implemented');
   }
 
   /// Logout user

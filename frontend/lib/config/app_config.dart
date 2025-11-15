@@ -5,9 +5,10 @@ class AppConfig {
   static const String privyAppClientId = "client-WY6SHr4YoFjAzn6cAXFZX9HVfmiMg9xG8tgeJSJZ5ewbb";
   
   // Backend Configuration
-  static const String backendUrl = 'https://d11c7778613f.ngrok-free.app';
+  static const String backendUrl = 'https://873fe25e4efb.ngrok-free.app';
   
   // API Endpoints
+  static const String solanaRPC = '';
   static const String authEndpoint = '/api/auth/privy-login';
   static const String verifyEndpoint = '/api/auth/verify';
   static const String logoutEndpoint = '/api/auth/logout';
